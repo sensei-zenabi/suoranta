@@ -1,3 +1,7 @@
+## SESSIONS 1.3.0 · 28 November 2026
+
+[SESSIONS 1.3.0](applications.html#app-sessions) runs `C:\START.BAT` once before opening the first terminal prompt. Use it for commands you want to run at startup. If the file is missing, SESSIONS reports that and opens the prompt.
+
 ## SESSIONS 1.2.1 · 28 November 2026
 
 [SESSIONS 1.2.1](applications.html#app-sessions) can launch DOS games while your other terminals stay suspended. Type `BOMBTAG` to launch the game directly, or use `NATIVE RALLY` for another VGA game. On exit, SESSIONS restores the terminal and lets you return to your open applications and unsaved work.
