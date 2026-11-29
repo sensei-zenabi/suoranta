@@ -1,3 +1,7 @@
+## Default MS-DOS colors for BUDOSTACK Commands · 29 November 2026
+
+The updated [BUDOSTACK Commands bundle](applications.html#commands) starts in Default MS-DOS colors, including the SESSIONS prompts. Use [THEME 1.0.1](applications.html#app-theme) to enable Green CRT across the suite with `THEME /GREEN`.
+
 ## BUDOSTACK Commands bundle · 29 November 2026
 
 [BUDOSTACK Commands](applications.html#commands) brings all 21 MS-DOS programs together in one ZIP. The bundle includes application examples and an installer that adds the commands to your DOS path and starts SESSIONS.
