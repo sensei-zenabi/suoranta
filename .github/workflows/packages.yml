@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'releases/*.zip'
+      - 'releases/commands.zip'
+      - 'releases/*-dos.zip'
       - '.github/workflows/packages.yml'
   workflow_dispatch:
 
@@ -34,13 +35,14 @@ jobs:
           if ! gh release view "$tag" >/dev/null; then
             gh release create "$tag" --target "$(git rev-parse HEAD)" --latest=false \
               --title "BUDOSTACK package archive" \
-              --notes "Versioned DOS application ZIPs for https://www.budostack.com/."
+              --notes "Versioned DOS software ZIPs for https://www.budostack.com/."
           fi
           release_id=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq .id)
           uploaded=$(gh api --paginate "repos/$GH_REPO/releases/$release_id/assets?per_page=100" \
             --jq '.[] | select(.state == "uploaded") | .name')
           staging=$(mktemp -d)
-          for zip in releases/*.zip; do
+          for zip in releases/commands.zip releases/*-dos.zip; do
+            [[ -f "$zip" ]] || continue
             digest=$(sha256sum "$zip")
             asset="$(basename "$zip" .zip)-${digest%% *}.zip"
             if ! grep -Fxq "$asset" <<< "$uploaded"; then
