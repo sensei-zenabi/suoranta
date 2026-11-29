@@ -9,19 +9,17 @@
   grid-column: 2;
   grid-row: 1 / span 2;
   align-self: center;
-  border: 1px solid var(--print);
-  box-shadow: 5px 5px 0 #18253638;
+  border: 1px solid var(--border);
+  box-shadow: 5px 5px 0 var(--border);
 }
 
 .commands-poster img { image-rendering: auto; }
 .commands-copy { align-self: end; }
-.commands-copy a { color: var(--cyan); }
-.commands-ad a:focus-visible { outline-color: var(--cyan); }
 
 .commands-copy h1 {
   margin: 0;
   font-size: clamp(2rem, 5.9vw, 4.5rem);
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -.06em;
   line-height: .96;
   text-transform: uppercase;
@@ -37,19 +35,18 @@
 .commands-intro {
   max-width: 35ch;
   margin: 15px 0 19px;
-  font: 1.12rem/1.32 Georgia, serif;
+  font: 1.12rem/1.32 var(--font-body);
 }
 
 .commands-order {
   padding: 0 0 15px;
-  border-bottom: 4px double var(--print);
+  border-bottom: 4px double var(--border);
   font-size: .9rem;
 }
 
 .commands-order .download { margin-bottom: 3px; }
 .commands-order .download > a { flex-basis: max-content; }
 .commands-order .download > p { margin: 0; }
-.commands-order .file-info { color: var(--print); }
 
 .commands-order .commands-download {
   display: inline-flex;
@@ -57,17 +54,15 @@
   gap: 14px;
   max-width: 100%;
   padding: 10px 13px;
-  border: 1px solid var(--red);
-  background: var(--red);
-  box-shadow: 3px 3px 0 var(--print);
-  color: #fff4d9;
-  font-size: 1rem;
-  font-weight: bold;
-  line-height: 1.25;
+  border: 1px solid var(--border);
+  background: var(--button-bg);
+  box-shadow: 3px 3px 0 var(--border);
+  color: var(--button-text);
+  font: 500 1rem/1.25 var(--font-mono);
   text-decoration: none;
 }
 
-.commands-order .commands-download:hover { background: var(--print); text-decoration: underline; }
+.commands-order .commands-download:hover { background: var(--hover); text-decoration: underline; }
 
 .commands-features {
   display: grid;
@@ -79,7 +74,7 @@
   line-height: 1.35;
 }
 
-.commands-features li::marker { color: var(--red); }
+.commands-features li::marker { color: var(--link); }
 @media (max-width: 700px) {
   .commands-ad {
     grid-template-columns: minmax(0, 1fr);
@@ -108,11 +103,8 @@
   margin: 0 0 20px;
   padding: 0;
   list-style: none;
-  font: bold .85rem/1.5 ui-monospace, Consolas, monospace;
+  font: .85rem/1.5 var(--font-mono);
 }
-
-.directory a { color: var(--cyan); }
-.commands-catalog a:focus-visible { outline-color: var(--cyan); }
 
 .app-list {
   display: grid;
@@ -126,30 +118,30 @@
   gap: 9px;
   min-width: 0;
   padding: clamp(12px, 2vw, 20px);
-  border: 1px solid #a69675;
-  background: #fff4db;
+  border: 1px solid var(--border);
+  background: var(--page-bg);
 }
 
-.app:target { outline: 2px solid var(--red); outline-offset: 2px; }
+.app:target { outline: 2px solid var(--link); outline-offset: 2px; }
 
 .app h3 {
   margin: 0;
   padding-bottom: 7px;
-  border-bottom: 1px solid #a69675;
-  font: bold 1.15rem/1.22 ui-monospace, Consolas, monospace;
+  border-bottom: 1px solid var(--border);
+  font: 1.15rem/1.22 var(--font-mono);
 }
 
 .app h3 span {
   display: block;
   margin-top: 4px;
-  color: var(--red);
-  font: bold .9rem/1.3 Arial, Helvetica, sans-serif;
+  color: var(--muted-text);
+  font: 700 .9rem/1.3 var(--font-mono);
 }
 
 .app p { margin: 0; font-size: .95rem; }
-.app figure > a { border: 1px solid var(--print); background: #101820; }
+.app figure > a { border: 1px solid var(--border); background: var(--header-bg); }
 .app figure img { aspect-ratio: 8 / 5; object-fit: contain; }
-.app figcaption { color: #3c4955; font: italic .87rem/1.35 Georgia, serif; }
+.app figcaption { color: var(--muted-text); font: italic .87rem/1.35 var(--font-body); }
 
 @media (max-width: 700px) {
   .app-list { grid-template-columns: minmax(0, 1fr); }
