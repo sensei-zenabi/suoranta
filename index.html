@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="About BUDOSTACK, a retro computing software project by Ville Suoranta.">
-  <meta name="theme-color" content="#000000">
-  <title>About | BUDOSTACK</title>
-  <link rel="stylesheet" href="style.css?v=20261129-about-photo">
+  <meta name="description" content="Original MS-DOS software and games for the 486, made by Ville Suoranta.">
+  <meta name="theme-color" content="#eee5ce">
+  <title>BUDOSTACK | Software &amp; Games for MS-DOS</title>
+  <link rel="stylesheet" href="style.css?v=press-edition-1">
   <script>
     // Keep existing links to the application catalog and installation working.
     if (/^#(?:applications(?:-title)?|installation(?:-title)?|app-[a-z]+)$/.test(location.hash)) {
@@ -16,29 +16,71 @@
 </head>
 <body id="top">
   <div class="site">
+    <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="masthead">
-        <a class="brand" href="./" aria-label="BUDOSTACK home">
-          <span class="brand-mark" aria-hidden="true">B</span>
-          <span class="wordmark">BUDO<span>STACK</span><small>SOFTWARE</small></span>
-        </a>
-        <p class="machine"><strong>MS-DOS</strong><br>486DX2 / 66 MHz</p>
+        <p class="masthead-line"><span>Independent Software</span><span>DOS Edition</span></p>
+        <div class="masthead-name">
+          <a class="wordmark" href="./" aria-label="BUDOSTACK home">BUDOSTACK</a>
+          <p class="machine"><strong>MS-DOS</strong><span>486DX2 / 66 MHz</span></p>
+        </div>
       </div>
       <nav class="menu" aria-label="Main navigation">
-        <a href="./" aria-current="page">About</a>
+        <a href="./" aria-current="page">Cover</a>
         <a href="applications.html">Applications</a>
         <a href="games/">Games</a>
         <a href="news.html">News</a>
+        <a href="#about">About</a>
       </nav>
     </header>
-    <main>
-      <section class="print-panel about-document" aria-labelledby="about-title">
+    <main id="main" tabindex="-1">
+      <section class="cover" aria-labelledby="cover-title">
+        <div class="cover-copy">
+          <p class="cover-kicker">Software &amp; Games for MS-DOS</p>
+          <h1 id="cover-title">Back to the<br>home computer</h1>
+          <p class="cover-deck">Put your 486 back to work. Then give it something to play.</p>
+          <div class="cover-links">
+            <a href="applications.html">Get BUDOSTACK Commands <span aria-hidden="true">►</span></a>
+            <a href="games/">Explore the games <span aria-hidden="true">►</span></a>
+          </div>
+        </div>
+        <figure class="cover-art">
+          <img src="images/cover-486.webp" width="1440" height="960" alt="Cover illustration of a beige home computer with floppy drives and a green wireframe landscape on its CRT" fetchpriority="high">
+        </figure>
+      </section>
+
+      <nav class="contents" aria-labelledby="contents-title">
+        <h2 id="contents-title">Inside this edition</h2>
+        <ul>
+          <li><a href="applications.html#commands">
+            <span class="contents-section">Applications</span>
+            <strong>A whole toolbox on disk</strong>
+            <span>From the word processor to the DOS prompt.</span>
+          </a></li>
+          <li><a href="games/">
+            <span class="contents-section">Games</span>
+            <strong>After hours on the 486</strong>
+            <span>Rally stages, dungeons, and two-player duels.</span>
+          </a></li>
+          <li><a href="news.html">
+            <span class="contents-section">News</span>
+            <strong>From the software desk</strong>
+            <span>New releases and updates from BUDOSTACK.</span>
+          </a></li>
+        </ul>
+      </nav>
+
+      <section class="about-document" id="about" aria-labelledby="about-title">
+        <header class="editorial-header">
+          <p class="print-heading">About BUDOSTACK</p>
+          <h2 id="about-title">From the editor</h2>
+        </header>
+        <figure class="about-photo">
+          <img src="images/about.webp" width="1536" height="1536" loading="lazy" alt="Ville Suoranta beside a 486 DX2 computer displaying Dungeon Hero in a retro BUDOSTACK office">
+          <figcaption>Ville Suoranta at the BUDOSTACK desk.</figcaption>
+        </figure>
         <div class="about-copy">
-          <h1 class="print-heading" id="about-title">About</h1>
           <p><strong>BUDOSTACK</strong> is a software project by <strong>Ville Suoranta</strong>, developing a collection of legal and entertaining tools and games for retro computing. All applications are designed to run on original MS-DOS hardware or through modern emulators.</p>
-          <figure class="about-photo">
-            <img src="images/about.webp" width="1536" height="1536" alt="Ville Suoranta beside a 486 DX2 computer displaying Dungeon Hero in a retro BUDOSTACK office">
-          </figure>
           <p>As a professional nerd, computers have been close to my heart since 1990. Every now and then, it feels good to escape the modern world and return to a simpler, internet-free environment where distractions are few and you can focus on your own thoughts rather than the endless stream of content fed to you by algorithms.</p>
           <p><em>With that in mind, I wish you happy retro computing and hope you find as much joy in these applications as I do.</em></p>
           <p>Best Regards<br>Ville</p>
