@@ -18,10 +18,11 @@
   font-weight: 700;
   font-display: swap;
 }
+/* Barlow Condensed is distributed under the license in fonts/Barlow-OFL.txt. */
 @font-face {
-  font-family: "Liberation Sans";
-  src: url("fonts/LiberationSans-Bold.woff") format("woff");
-  font-weight: 700;
+  font-family: "Barlow Condensed";
+  src: url("fonts/BarlowCondensed-ExtraBold.woff") format("woff");
+  font-weight: 800;
   font-display: swap;
 }
 @font-face {
@@ -45,7 +46,7 @@
   --link: #36594b;
   --hover: #535c48;
   --font-body: "Liberation Serif", "Times New Roman", serif;
-  --font-sans: "Liberation Sans", Arial, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
   --font-mono: "Liberation Mono", "Courier New", monospace;
 }
 
@@ -55,12 +56,12 @@ body {
   margin: 0;
   background: var(--page-bg);
   color: var(--text);
-  font: 15px/1.5 var(--font-body);
+  font: 16px/1.5 var(--font-body);
 }
 a { color: var(--link); text-underline-offset: .16em; }
 a:hover { color: var(--hover); }
 a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
-h1, h2, h3, h4, h5, h6 { font-family: var(--font-sans); font-weight: 700; }
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); font-weight: 800; }
 code, kbd, samp, pre { font-family: var(--font-mono); font-weight: 400; }
 
 .site {
@@ -117,22 +118,23 @@ code, kbd, samp, pre { font-family: var(--font-mono); font-weight: 400; }
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 5px 18px 0;
-  border-top: 1px solid var(--border);
+  padding: 0 18px;
+  border-top: 3px solid var(--link);
   border-bottom: 1px solid var(--border);
-  background: var(--page-bg);
+  background: var(--content-bg);
 }
 .menu a {
-  padding: 8px 16px;
-  border: 1px solid;
-  border-color: var(--border) var(--border) transparent;
-  background: var(--content-bg);
+  padding: 10px 16px 7px;
+  border-bottom: 3px solid transparent;
   color: var(--text);
-  font: 700 13px/1.25 var(--font-sans);
+  font: 800 1rem/1.25 var(--font-display);
+  letter-spacing: .07em;
   text-decoration: none;
+  text-transform: uppercase;
 }
-.menu a[aria-current="page"] { color: var(--button-text); border-color: var(--border); background: var(--button-bg); }
-.menu a:hover { color: var(--button-text); background: var(--hover); text-decoration: underline; }
+.menu a[aria-current="page"] { color: var(--link); border-bottom-color: currentColor; }
+.menu a:hover { color: var(--hover); text-decoration: underline; }
+.menu a:focus-visible { outline-offset: -3px; }
 
 main { padding: 16px; }
 .front {
@@ -143,13 +145,13 @@ main { padding: 16px; }
   margin-bottom: 16px;
   padding: clamp(18px, 3vw, 33px);
   border: 1px solid var(--border);
+  border-top: 4px solid var(--link);
   background: var(--content-bg);
-  box-shadow: inset 0 1px var(--page-bg);
 }
 .welcome h1 {
   margin: 0;
-  font: 700 clamp(37px, 6.3vw, 74px)/.93 var(--font-sans);
-  letter-spacing: -.055em;
+  font: 800 clamp(2.5rem, 6vw, 4.5rem)/.94 var(--font-display);
+  text-transform: uppercase;
 }
 .welcome p { max-width: 38ch; margin: 15px 0 18px; color: var(--text); }
 .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 16px; }
@@ -160,8 +162,10 @@ main { padding: 16px; }
   border: 2px solid var(--border);
   background: var(--button-bg);
   color: var(--button-text);
-  font: 700 13px/1.25 var(--font-sans);
+  font: 800 1rem/1.25 var(--font-display);
+  letter-spacing: .04em;
   text-decoration: none;
+  text-transform: uppercase;
 }
 .button:hover { background: var(--hover); color: var(--button-text); text-decoration: underline; }
 .button:active { border-color: var(--button-bg); }
@@ -173,9 +177,8 @@ figcaption { margin-top: 5px; font: 13px/1.3 var(--font-body); }
 .showcase {
   min-width: 0;
   padding: 6px;
-  border: 2px solid var(--border);
-  background: var(--page-bg);
-  box-shadow: 3px 4px 0 var(--border);
+  border: 1px solid var(--border);
+  background: var(--content-bg);
 }
 .showcase img { aspect-ratio: 1.65; object-fit: cover; object-position: 50% 48%; }
 .showcase figcaption { margin: 6px 3px 2px; color: var(--muted-text); }
@@ -201,18 +204,30 @@ figcaption { margin-top: 5px; font: 13px/1.3 var(--font-body); }
   background: var(--header-bg);
   color: var(--header-text);
 }
-.titlebar h1, .titlebar h2 { margin: 0; font: 700 18px/1.2 var(--font-sans); }
-.titlebar a { color: var(--header-text); font-size: 12px; }
+.titlebar h1, .titlebar h2 {
+  margin: 0;
+  font: 800 2rem/1 var(--font-display);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.titlebar a { color: var(--header-text); font: 12px/1.4 var(--font-mono); }
 .titlebar a:hover { background: var(--hover); }
 
 .post-header { background: var(--header-bg); color: var(--header-text); }
 
 .download { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .file-info { color: var(--muted-text); font: 13px/1.35 var(--font-mono); }
-.document { max-width: 82ch; padding: 18px; overflow-wrap: anywhere; }
+.document { max-width: 76ch; padding: 18px; overflow-wrap: anywhere; }
 .document > :first-child { margin-top: 0; }
 .document > :last-child { margin-bottom: 0; }
-.document h2 { font: 700 22px/1.25 var(--font-sans); }
+.document h2 { font: 800 1.85rem/1.04 var(--font-display); }
+.news-window .document h2 {
+  margin: 1em 0 .35em;
+  padding-top: .4em;
+  border-top: 1px solid var(--border);
+}
+.news-window .document h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.news-window .document h2 + p { margin-top: 0; }
 .document ol { padding-left: 1.5em; }
 .document img { max-width: 100%; }
 .document pre { overflow-x: auto; padding: 10px; background: var(--page-bg); }
@@ -222,8 +237,8 @@ figcaption { margin-top: 5px; font: 13px/1.3 var(--font-body); }
 .print-panel {
   margin-bottom: 16px;
   padding: clamp(16px, 3vw, 36px);
-  border: 4px double var(--border);
-  outline: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--link);
   background: var(--content-bg);
 }
 
@@ -231,9 +246,9 @@ figcaption { margin-top: 5px; font: 13px/1.3 var(--font-body); }
   margin: 0 0 14px;
   padding: 5px 0;
   border-block: 1px solid var(--border);
-  color: var(--muted-text);
-  font: 700 .83rem/1.5 var(--font-sans);
-  letter-spacing: .15em;
+  color: var(--link);
+  font: 800 1rem/1.2 var(--font-display);
+  letter-spacing: .09em;
   text-transform: uppercase;
 }
 
@@ -242,16 +257,24 @@ figcaption { margin-top: 5px; font: 13px/1.3 var(--font-body); }
   margin-inline: auto;
 }
 
+.about-copy .print-heading {
+  padding: 0 0 .13em;
+  border-top: 0;
+  color: var(--text);
+  font: 800 clamp(3rem, 7vw, 5.5rem)/.94 var(--font-display);
+  letter-spacing: .015em;
+}
+
 .about-photo {
   width: min(100%, 470px);
   margin: 20px auto;
   border: 1px solid var(--border);
-  box-shadow: 5px 5px 0 var(--border);
 }
 
 .about-photo img { image-rendering: auto; }
 .about-copy p, .games-disclaimer p { font: 1.08rem/1.5 var(--font-body); }
 .about-copy p { margin: 0 0 .9em; }
+.about-copy .print-heading + p { font-size: 1.21rem; line-height: 1.35; }
 .about-copy p:last-child, .games-disclaimer p { margin: 0; }
 .games-disclaimer p { max-width: 72ch; }
 
@@ -264,7 +287,7 @@ footer {
   background: var(--page-bg);
   padding: 8px 14px;
   color: var(--muted-text);
-  font: 12px/1.4 var(--font-body);
+  font: 11px/1.4 var(--font-mono);
 }
 
 @media (max-width: 720px) {
