@@ -1,3 +1,9 @@
+## COMMANDS status messages · 29 November 2026
+
+Bottom-bar messages such as “Saved,” “Opened,” and “Copied” now clear after three seconds, even while the application is idle. CALENDAR shows successful saves in the bottom bar. CHAT, the IPX LAN chat client and server, is now available on the Applications page.
+
+Updated DOS downloads include [BOARD 1.2.3](applications.html#app-board), [CALENDAR 1.2.3](applications.html#app-calendar), [CHAT 1.1.1](applications.html#app-chat), [CMATH 1.1.3](applications.html#app-cmath), [CODE 1.1.3](applications.html#app-code), [DBASE 1.1.3](applications.html#app-dbase), [DSKMNT 1.1.3](applications.html#app-dskmnt), [EXPLORER 1.1.3](applications.html#app-explorer), [FLOW 1.1.3](applications.html#app-flow), [READ 1.2.3](applications.html#app-read), [SESSIONS 1.4.1](applications.html#app-sessions), [SHEET 1.1.3](applications.html#app-sheet), [WRITE 1.2.3](applications.html#app-write).
+
 ## SESSIONS 1.3.0 · 28 November 2026
 
 [SESSIONS 1.3.0](applications.html#app-sessions) runs `C:\START.BAT` once before opening the first terminal prompt. Use it for commands you want to run at startup. If the file is missing, SESSIONS reports that and opens the prompt.
