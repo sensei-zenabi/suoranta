@@ -73,6 +73,10 @@ a:hover { color: var(--hover); }
 a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); font-weight: 700; }
 code, kbd, samp, pre { font-family: var(--font-mono); font-weight: 400; }
+:where(p, li, figcaption) :is(code, kbd, samp) {
+  font-family: inherit;
+  font-weight: inherit;
+}
 
 .site {
   width: min(1170px, calc(100% - 36px));
@@ -246,7 +250,7 @@ main { padding: var(--gutter); }
   float: left;
   margin: 0 .08em 0 0;
   color: var(--link);
-  font: 700 3.1em/.81 var(--font-display);
+  font: 700 3.1em/.81 var(--font-body);
 }
 .about-copy p:last-child, .games-disclaimer p { margin: 0; }
 .about-photo { border-top: 3px solid var(--text); padding-top: 5px; }
@@ -334,7 +338,7 @@ main { padding: var(--gutter); }
 .review-verdict strong {
   display: block;
   color: var(--link);
-  font: 700 .85rem/1.35 var(--font-display);
+  font: 700 .85rem/1.35 var(--font-body);
   letter-spacing: .055em;
   text-transform: uppercase;
 }
