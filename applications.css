@@ -58,7 +58,7 @@
   background: var(--button-bg);
   box-shadow: 3px 3px 0 var(--border);
   color: var(--button-text);
-  font: 500 1rem/1.25 var(--font-mono);
+  font: 700 1rem/1.25 var(--font-sans);
   text-decoration: none;
 }
 
@@ -135,7 +135,7 @@
   display: block;
   margin-top: 4px;
   color: var(--muted-text);
-  font: 700 .9rem/1.3 var(--font-mono);
+  font: 700 .9rem/1.3 var(--font-sans);
 }
 
 .app p { margin: 0; font-size: .95rem; }
