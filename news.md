@@ -1,3 +1,7 @@
+## BUDOSTACK Commands bundle · 29 November 2026
+
+[BUDOSTACK Commands](applications.html#commands) brings all 21 MS-DOS programs together in one ZIP. The bundle includes application examples and an installer that adds the commands to your DOS path and starts SESSIONS.
+
 ## COMMANDS status messages · 29 November 2026
 
 Bottom-bar messages such as “Saved,” “Opened,” and “Copied” now clear after three seconds, even while the application is idle. CALENDAR shows successful saves in the bottom bar. CHAT, the IPX LAN chat client and server, is now available on the Applications page.

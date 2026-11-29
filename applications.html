@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="BUDOSTACK software for 486DX2/66 PCs running MS-DOS and for MS-DOS emulators. Browse real screenshots and download individual DOS applications.">
+  <meta name="description" content="Download BUDOSTACK Commands, a complete suite of MS-DOS applications and utilities with an installer for 486 PCs and MS-DOS emulators.">
   <meta name="theme-color" content="#000000">
-  <title>BUDOSTACK | MS-DOS Software</title>
+  <title>Applications | BUDOSTACK Commands for MS-DOS</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="applications.css">
 </head>
 <body id="top">
   <div class="site">
@@ -27,26 +28,47 @@
     </header>
 
     <main>
-      <div class="front">
-        <div class="welcome">
-          <h1>Put DOS<br>back to work.</h1>
-          <p>Standalone tools for writing, programming, and engineering. Runs on a 486 with MS-DOS or in an MS-DOS emulator.</p>
-          <div class="hero-actions">
-            <a class="button primary" href="#applications">Browse downloads <span aria-hidden="true">»</span></a>
-            <a class="install-link" href="#installation">Installation guide</a>
+      <section class="commands-ad" id="commands" aria-labelledby="commands-title">
+        <div class="commands-copy">
+          <p class="commands-edition">Software for MS-DOS</p>
+          <h1 id="commands-title"><span>BUDOSTACK</span> Commands</h1>
+          <p class="commands-intro">A complete set of tools for writing, programming, engineering, and day-to-day work at the DOS prompt.</p>
+          <div class="commands-order">
+            <a class="commands-download" href="releases/commands.zip" download="BUDOSTACK-Commands.zip">Download the complete bundle <span aria-hidden="true">↓</span></a>
+            <p>ZIP &middot; 834 KiB &middot; Includes <code>INSTALL.BAT</code></p>
+            <a href="#installation">Installation instructions</a>
           </div>
         </div>
-        <figure class="showcase">
-          <a href="screenshots/intro.png"><img src="screenshots/intro.png" width="640" height="480" alt="INTRO.EXE showing a karateka facing a CRT with the BUDOSTACK logo"></a>
-          <figcaption><a href="#app-intro">INTRO.EXE</a> · VGA startup screen</figcaption>
+        <figure class="commands-poster">
+          <a href="images/budostack-commands-poster.webp">
+            <img src="images/budostack-commands-poster.webp" width="1024" height="1536"
+              alt="View the full-size BUDOSTACK Commands advertisement for MS-DOS"
+              fetchpriority="high">
+          </a>
         </figure>
-      </div>
+        <ul class="commands-features">
+          <li><strong>Write and read</strong> Draft manuscripts in WRITE and read them in READ.</li>
+          <li><strong>Plan your work</strong> Lay out projects in BOARD and keep dated notes in CALENDAR.</li>
+          <li><strong>Develop and diagram</strong> Edit source in CODE and draw flowcharts in FLOW.</li>
+          <li><strong>Calculate and organize</strong> Build spreadsheets, script calculations, and manage records with SHEET, CMATH, and DBASE.</li>
+          <li><strong>Work at the DOS prompt</strong> Manage files and disk images, switch between four SESSIONS terminals, and chat over IPX.</li>
+        </ul>
+      </section>
 
-      <section class="window" id="applications" aria-labelledby="applications-title">
-        <header class="titlebar">
-          <h2 id="applications-title">Applications</h2>
-          <a href="#installation">Installation guide »</a>
-        </header>
+      <section class="window" id="installation" aria-labelledby="installation-title">
+        <header class="titlebar"><h2 id="installation-title">Installation</h2></header>
+        <div class="document">
+          <p>Target system: 486DX2/66 MHz with MS-DOS, VGA, and XMS for SESSIONS. You can also run the bundle in an MS-DOS emulator.</p>
+          <ol>
+            <li>Extract the ZIP to a permanent DOS folder, such as <code>C:\BUDOSTAK</code>, with <code>BIN</code> beside <code>INSTALL.BAT</code> and <code>START.BAT</code>. In an emulator, make the extracted files available on a writable DOS drive and provide a writable <code>C:</code> drive.</li>
+            <li>Back up any existing <code>C:\AUTOEXEC.BAT</code> and <code>C:\START.BAT</code>. From the extracted folder, run <code>INSTALL.BAT</code> and follow the prompts. Choose <strong>No</strong> at the emulator prompt unless you want the installer to apply its emulator settings, which are intended for DOSBox Pure.</li>
+            <li>The installer adds <code>BIN</code> to your DOS path, copies <code>START.BAT</code> to <code>C:</code>, and starts SESSIONS via <code>AUTOEXEC.BAT</code>. Type <code>START</code> for an overview of the commands.</li>
+          </ol>
+        </div>
+      </section>
+
+      <details class="window commands-catalog" id="applications">
+        <summary class="titlebar">Application catalog and individual downloads</summary>
         <div class="directory">
           <p>Product directory</p>
           <ul>
@@ -291,19 +313,7 @@
             </div>
           </article>
         </div>
-      </section>
-
-      <section class="window" id="installation" aria-labelledby="installation-title">
-        <header class="titlebar"><h2 id="installation-title">Installation</h2></header>
-        <div class="document">
-          <ol>
-            <li>Download an application ZIP and extract it into your DOS programs folder. Keep the folder structure inside the ZIP.</li>
-            <li>On a DOS PC, open that folder or add it to your DOS <code>PATH</code>. In an MS-DOS emulator, mount the extracted folder as a drive. In DOSBox Pure, you can also open the ZIP directly.</li>
-            <li>Type the program name at the DOS prompt. Use <code>PROGRAM /?</code> for command-line help.</li>
-          </ol>
-          <p>Target system: 486DX2/66 MHz with MS-DOS and VGA. Downloads are free and include the application and its companion files. Supply your own licensed copy of MS-DOS if you install MS-DOS.</p>
-        </div>
-      </section>
+      </details>
     </main>
 
     <footer>
