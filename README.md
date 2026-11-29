@@ -6,23 +6,23 @@ Preview from the website repository with `python3 -m http.server 8000`, then ope
 
 ## Page guidelines
 
+- **Applications.** Publish one Commands bundle with one download button and click counter. Give each included program a short introduction and a screenshot of a generic use case. Avoid modem and smart-meter examples.
 - **Games.** Give each title a short description above the download button and include representative screenshots. Keep the button, version, size, upload date, and click count together. Put controls and setup instructions in the game package.
 - **News.** Add a dated, newest-first entry to `news.md` for every published application or game release, including updates to existing titles. Include the title, version, a brief summary of what changed, and a link to the relevant download entry. Commit the News entry with the release.
 - **About.** Keep **BUDOSTACK** and **Ville Suoranta** bold in the opening paragraph. Italicize the closing paragraph and follow it with “Best Regards” and “Ville” on two lines.
 
-## Release a COMMANDS application
+## Release the COMMANDS bundle
 
-1. Bump the app's version in `COMMANDS/BUILD/VERSIONS.TXT` when its distributed files change. Merge the tested DOS build and version list into COMMANDS `main`. Fetch the release commit or tag in your local COMMANDS checkout.
-2. In a branch of this website repository, run the release command with the app name and source ref. Without `--ref`, the tool uses the local COMMANDS `main`.
+1. Update the app versions in `COMMANDS/BUILD/BIN/VERSIONS.TXT` as needed, then test and merge the DOS build into COMMANDS `main`. Package from that exact commit.
+2. Run the bundle packager from a branch of this website repository.
 
    ```sh
-   python3 tools/release.py ../COMMANDS WRITE --ref origin/main
+   python3 tools/release.py ../COMMANDS --ref origin/main
    ```
 
-3. Extract the resulting `releases/write.zip` and run it in an MS-DOS emulator. Update `screenshots/write.png` if the old screenshot no longer represents the application. Add the release notes to `news.md` and preview both tabs.
-4. Commit the ZIP, the updated `applications.html`, and any screenshot or News edits in the same PR. Merge to the GitHub Pages branch to publish. Confirm the download from the live site. The GitHub Actions workflow uploads new ZIPs to the `budostack-packages` release after the merge. Check the workflow completed before verifying the upload date and download count.
-
-The script reads the version and executable from the same Git commit. It keeps the currently published companion files, writes `VERSION.TXT` inside the ZIP, updates the visible catalog version, package hash, and size, and records the full COMMANDS commit in the ZIP comment. It rejects changed contents at the same version and version rollbacks. For binaries linked with Open Watcom, the script checks for the embedded source notice and includes the runtime license and attribution. To replace companion files, pass `--demo-dir path/to/reviewed/WRITE`. The folder should contain only public, generic files with uppercase DOS 8.3 names. Keep the public backup and library examples when updating FLOW and DBASE, unless replacing them with reviewed generic examples.
+   It packages `INSTALL.BAT`, `START.BAT`, and the complete `BIN/` tree to `releases/commands.zip`, updates the size on the Applications page, and records the COMMANDS commit in the ZIP comment.
+3. Extract and test the bundle in an MS-DOS emulator, including the installer. Refresh any affected screenshots. Keep the bundle’s `data-release="commands"` ID stable.
+4. Add a News entry linking to `applications.html#commands`. Merge the website changes to `main`, then verify the live download and click counter. The upload workflow archives the bundle with its content hash.
 
 ## Release a GAMES title
 
@@ -32,7 +32,7 @@ The script reads the version and executable from the same Git commit. It keeps t
 
 ## Download dates and click counts
 
-The catalog shows the linked GitHub release asset's upload date in Helsinki time.
+The Games catalog shows the linked GitHub release asset’s upload date in Helsinki time.
 Release ZIPs keep content-based filenames; older assets remain available.
 
 The displayed counter measures trusted download-button activations (mouse, touch,
@@ -42,7 +42,7 @@ it. JavaScript must be enabled; network failures or blocking can prevent recordi
 Downloads proceed even when the counter service is unavailable.
 
 `click-counters.mjs` posts one random event ID per activation to the BUDOSTACK
-counter service. Retrying an event cannot double count. Counts use stable application and game
+counter service. Retrying an event cannot double count. Counts use stable bundle and game
 IDs (`data-release`), so replacing a ZIP does not reset them. New click counters
 start at zero; historical GitHub download counts are not imported.
 

@@ -2,7 +2,7 @@ const counterApi = 'https://budostack-download-clicks.firmcheetah8.chatgpt.site/
 const countFormat = new Intl.NumberFormat('en');
 
 export function setupClickCounters(root = document, request = fetch) {
-  const entries = [...root.querySelectorAll('[data-asset]')].map(metadata => {
+  const entries = [...root.querySelectorAll('[data-release]')].map(metadata => {
     const row = metadata.closest('.download');
     const button = row.querySelector('a');
     const stats = root.createElement('span');

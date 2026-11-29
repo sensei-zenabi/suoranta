@@ -6,8 +6,8 @@
   <meta name="description" content="Download BUDOSTACK Commands, a complete suite of MS-DOS applications and utilities with an installer for 486 PCs and MS-DOS emulators.">
   <meta name="theme-color" content="#000000">
   <title>Applications | BUDOSTACK Commands for MS-DOS</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="applications.css">
+  <link rel="stylesheet" href="style.css?v=20261129-print">
+  <link rel="stylesheet" href="applications.css?v=20261129-catalog">
 </head>
 <body id="top">
   <div class="site">
@@ -28,14 +28,16 @@
     </header>
 
     <main>
-      <section class="commands-ad" id="commands" aria-labelledby="commands-title">
+      <section class="print-panel commands-ad" id="commands" aria-labelledby="commands-title">
         <div class="commands-copy">
-          <p class="commands-edition">Software for MS-DOS</p>
+          <p class="print-heading">Software for MS-DOS</p>
           <h1 id="commands-title"><span>BUDOSTACK</span> Commands</h1>
           <p class="commands-intro">A complete set of tools for writing, programming, engineering, and day-to-day work at the DOS prompt.</p>
           <div class="commands-order">
-            <a class="commands-download" href="releases/commands.zip" download="BUDOSTACK-Commands.zip">Download the complete bundle <span aria-hidden="true">↓</span></a>
-            <p>ZIP &middot; 834 KiB &middot; Includes <code>INSTALL.BAT</code></p>
+            <div class="download">
+              <a class="commands-download" href="releases/commands.zip" download="BUDOSTACK-Commands.zip">Download the complete bundle <span aria-hidden="true">↓</span></a>
+              <p class="file-info" data-release="commands">ZIP &middot; 834 KiB &middot; Includes <code>INSTALL.BAT</code></p>
+            </div>
             <a href="#installation">Installation instructions</a>
           </div>
         </div>
@@ -67,10 +69,9 @@
         </div>
       </section>
 
-      <details class="window commands-catalog" id="applications">
-        <summary class="titlebar">Application catalog and individual downloads</summary>
+      <section class="print-panel commands-catalog" id="applications" aria-labelledby="applications-title">
+        <h2 class="print-heading" id="applications-title">Included applications</h2>
         <div class="directory">
-          <p>Product directory</p>
           <ul>
             <li><a href="#app-write">WRITE</a></li>
             <li><a href="#app-read">READ</a></li>
@@ -88,232 +89,184 @@
             <li><a href="#app-cpu">CPU</a></li>
             <li><a href="#app-sessions">SESSIONS</a></li>
             <li><a href="#app-intro">INTRO</a></li>
+            <li><a href="#app-chat">CHAT</a></li>
+            <li><a href="#app-getpath">GETPATH</a></li>
+            <li><a href="#app-prompt">PROMPT</a></li>
+            <li><a href="#app-text">TEXT</a></li>
+            <li><a href="#app-theme">THEME</a></li>
           </ul>
         </div>
         <div class="app-list">
           <article class="app" id="app-write">
-            <h3>WRITE.EXE</h3>
-            <p><strong>Word processor.</strong> Draft a manuscript with paragraph styles and export it as RTF or laid-out text.</p>
+            <h3>WRITE.EXE <span>Word processor</span></h3>
+            <p>Draft and format a manuscript, then export it as RTF or laid-out text.</p>
             <figure>
               <a href="screenshots/write.png"><img src="screenshots/write.png" width="640" height="400" loading="lazy" alt="WRITE displays the manuscript title, chapter heading, and an embedded text diagram."></a>
-              <figcaption>Editing The Observatory manuscript</figcaption>
+              <figcaption>Editing a fiction manuscript</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/write.zip" download aria-label="Download WRITE ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="write" data-asset="write-945f41dbebf7659b993018142f9cf67d73d49d881e4de059c4fe12f9cf7d467a.zip" data-version="1.2.3">Version 1.2.3 · 72 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-read">
-            <h3>READ.EXE</h3>
-            <p><strong>Book reader.</strong> Read PPR manuscripts, text and RTF in a centered book view with search and bookmarks.</p>
+            <h3>READ.EXE <span>Book reader</span></h3>
+            <p>Read manuscripts, plain text and RTF in a book-style view with bookmarks and search.</p>
             <figure>
               <a href="screenshots/read.png"><img src="screenshots/read.png" width="640" height="400" loading="lazy" alt="READ displays the first page of The Observatory with styled paragraphs and a chapter heading."></a>
-              <figcaption>Reading a manuscript prepared in WRITE</figcaption>
+              <figcaption>Reading the opening chapter of a manuscript</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/read.zip" download aria-label="Download READ ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="read" data-asset="read-3ae5e1ea5006033db91348eca7830b3018ee52d962002984e34b39d4a4800b10.zip" data-version="1.2.3">Version 1.2.3 · 64 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-board">
-            <h3>BOARD.EXE</h3>
-            <p><strong>Project planner.</strong> Arrange notes spatially, break them into child tasks, and track completion from the keyboard.</p>
+            <h3>BOARD.EXE <span>Project planner</span></h3>
+            <p>Organize work as notes on a board, break it into subtasks, and track what’s done.</p>
             <figure>
               <a href="screenshots/board.png"><img src="screenshots/board.png" width="640" height="400" loading="lazy" alt="BOARD shows three notes for installation testing, disk mastering, and release notes, with one task complete."></a>
-              <figcaption>Planning a software diskette release</figcaption>
+              <figcaption>Planning a software release</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/board.zip" download aria-label="Download BOARD ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="board" data-asset="board-01fb98393f42ff167a268f129045f5649ef8d325b2c9f78e93f9ee51058dbbb5.zip" data-version="1.2.3">Version 1.2.3 · 44 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-calendar">
-            <h3>CALENDAR.EXE</h3>
-            <p><strong>Day book.</strong> Keep dated notes in month and week views, search by text or tag, and exchange notes as text.</p>
+            <h3>CALENDAR.EXE <span>Calendar and notes</span></h3>
+            <p>Plan your week, keep dated notes, and look them up by text or tag.</p>
             <figure>
               <a href="screenshots/calendar.png"><img src="screenshots/calendar.png" width="640" height="400" loading="lazy" alt="CALENDAR shows a work week with drafting release notes, checking downloads, and publishing disk images."></a>
-              <figcaption>Scheduling a week of release work</figcaption>
+              <figcaption>Scheduling a week of project work</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/calendar.zip" download aria-label="Download CALENDAR ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="calendar" data-asset="calendar-40ff5ac18549e7075c73493a43a2e1d3ded46822eea85587d1dd571515f7d13a.zip" data-version="1.2.3">Version 1.2.3 · 50 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-code">
-            <h3>CODE.EXE</h3>
-            <p><strong>Program editor.</strong> Edit source in three slots with syntax highlighting and optional Open Watcom build and run commands.</p>
+            <h3>CODE.EXE <span>Source editor</span></h3>
+            <p>Edit several files with syntax highlighting and optionally build and run them with Open Watcom.</p>
             <figure>
-              <a href="screenshots/code.png"><img src="screenshots/code.png" width="640" height="400" loading="lazy" alt="CODE shows a C program that converts a 12-bit ADC sample to millivolts."></a>
-              <figcaption>Converting a 12-bit ADC reading to millivolts in C</figcaption>
+              <a href="screenshots/code.png"><img src="screenshots/code.png" width="640" height="400" loading="lazy" alt="CODE shows a C function that scales a 12-bit input to millivolts."></a>
+              <figcaption>Scaling a numeric input in C</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/code.zip" download aria-label="Download CODE ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="code" data-asset="code-2eab1f1e2a3a0e368fe04cf45e7f0c6935ef3f5953e93fe3981f147d64eddbae.zip" data-version="1.1.3">Version 1.1.3 · 87 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-flow">
-            <h3>FLOW.EXE</h3>
-            <p><strong>Diagram editor.</strong> Draw text-mode flowcharts with labeled connectors and export diagrams as text.</p>
+            <h3>FLOW.EXE <span>Flowchart editor</span></h3>
+            <p>Map a process with labeled connectors, then export the diagram as plain text.</p>
             <figure>
               <a href="screenshots/flow.png"><img src="screenshots/flow.png" width="640" height="400" loading="lazy" alt="FLOW shows the branches for archiving a verified backup or reviewing the log."></a>
-              <figcaption>Diagramming a file backup and verification</figcaption>
+              <figcaption>Mapping a backup and verification process</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/flow.zip" download aria-label="Download FLOW ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="flow" data-asset="flow-6474b8a96e8e55c5f6d38a92781fe572bc3902eb1d3b9d0884c497fe2cfe3670.zip" data-version="1.1.3">Version 1.1.3 · 58 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-sheet">
-            <h3>SHEET.EXE</h3>
-            <p><strong>Engineering spreadsheet.</strong> Build multi-sheet workbooks with formulas for calculations, measurements, and project costs.</p>
+            <h3>SHEET.EXE <span>Spreadsheet</span></h3>
+            <p>Build multi-sheet workbooks with formulas for budgets, measurements, or calculations.</p>
             <figure>
               <a href="screenshots/sheet.png"><img src="screenshots/sheet.png" width="640" height="400" loading="lazy" alt="SHEET displays an Ohm’s law workbook with five examples and the formula for power in the selected cell."></a>
-              <figcaption>Calculating current and power for five voltage and resistance pairs</figcaption>
+              <figcaption>Calculating current and power in a circuit worksheet</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/sheet.zip" download aria-label="Download SHEET ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="sheet" data-asset="sheet-5fd653c1f825a631a7827cc9744e88b44db5957403896f22be07b747d15f0e1c.zip" data-version="1.1.3">Version 1.1.3 · 91 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-cmath">
-            <h3>CMATH.EXE</h3>
-            <p><strong>Calculation workbench.</strong> Work with scalars and matrices, and save repeatable engineering calculations as scripts.</p>
+            <h3>CMATH.EXE <span>Calculation workbench</span></h3>
+            <p>Work with scalars and matrices and save repeatable calculations as scripts.</p>
             <figure>
               <a href="screenshots/cmath.png"><img src="screenshots/cmath.png" width="640" height="400" loading="lazy" alt="CMATH shows the results of an RC filter script next to the workspace variables."></a>
-              <figcaption>Calculating RC filter cutoff, gain, and phase</figcaption>
+              <figcaption>Calculating the response of an RC filter</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/cmath.zip" download aria-label="Download CMATH ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="cmath" data-asset="cmath-174836bb419604781df2721c58196efa320bc4cf79560958a2ee885a30e54617.zip" data-version="1.1.3">Version 1.1.3 · 98 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-dbase">
-            <h3>DBASE.EXE</h3>
-            <p><strong>Relational database.</strong> Define tables, search records, and browse relationships in a local technical reference.</p>
+            <h3>DBASE.EXE <span>Relational database</span></h3>
+            <p>Create tables, search records, and navigate relationships between them.</p>
             <figure>
               <a href="screenshots/dbase.png"><img src="screenshots/dbase.png" width="640" height="400" loading="lazy" alt="DBASE shows a book record with vertically stacked fields in a fictional library catalog."></a>
               <figcaption>Browsing a sample library catalog</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/dbase.zip" download aria-label="Download DBASE ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="dbase" data-asset="dbase-48dfc30e08730e5bc8f2826ad7d80ace588afaed44bd71caf516c192d072ce87.zip" data-version="1.1.3">Version 1.1.3 · 81 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-explorer">
-            <h3>EXPLORER.EXE</h3>
-            <p><strong>File manager.</strong> Browse, compare, and organize two directories side by side with keyboard or mouse.</p>
+            <h3>EXPLORER.EXE <span>File manager</span></h3>
+            <p>Compare and organize two directories side by side using the keyboard or mouse.</p>
             <figure>
               <a href="screenshots/explorer.png"><img src="screenshots/explorer.png" width="640" height="400" loading="lazy" alt="EXPLORER shows the release directory in its left pane and a backup directory on its right."></a>
-              <figcaption>Checking a release folder against its backup</figcaption>
+              <figcaption>Comparing a project folder with its backup</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/explorer.zip" download aria-label="Download EXPLORER ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="explorer" data-asset="explorer-a4002b2b3d7ce4422f7785c32af06049d7a496f17e38042fc03e2574766aa7e7.zip" data-version="1.1.3">Version 1.1.3 · 54 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-dskmnt">
-            <h3>DSKMNT.EXE</h3>
-            <p><strong>Disk image workshop.</strong> Pack files into diskette images, inspect media, and mount images under DOSBox’s built-in DOS.</p>
+            <h3>DSKMNT.EXE <span>Disk image utility</span></h3>
+            <p>Create diskette images from files and inspect their contents and geometry.</p>
             <figure>
               <a href="screenshots/dskmnt.png"><img src="screenshots/dskmnt.png" width="640" height="400" loading="lazy" alt="DSKMNT shows FAT12 disk geometry and the boot sector signature for DISK01.IMG."></a>
-              <figcaption>Inspecting a freshly mastered 1.44 MB diskette</figcaption>
+              <figcaption>Inspecting a 1.44 MB diskette image</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/dskmnt.zip" download aria-label="Download DSKMNT ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="dskmnt" data-asset="dskmnt-e7468567ea5641b32a50f08d3dc567cf4dcd759a30356114039c4e4abbd7d498.zip" data-version="1.1.3">Version 1.1.3 · 53 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-move">
-            <h3>MOVE.EXE</h3>
-            <p><strong>File move utility.</strong> Move or rename files and folders, with DOS wildcard support for batches of files.</p>
+            <h3>MOVE.EXE <span>File move utility</span></h3>
+            <p>Move or rename files and folders. Use DOS wildcards to move a batch at once.</p>
             <figure>
               <a href="screenshots/move.png"><img src="screenshots/move.png" width="640" height="400" loading="lazy" alt="At the DOS prompt MOVE reports two files moved, and the backup directory lists both text files."></a>
-              <figcaption>Moving release notes into a backup directory</figcaption>
+              <figcaption>Moving notes to an archive folder</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/move.zip" download aria-label="Download MOVE ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="move" data-asset="move-cf269479a6357ae3fbc74935a7aef1e1665661edf2e4c8c94b34fe137eccc8d3.zip" data-version="1.0.0">Version 1.0.0 · 19 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-fdel">
-            <h3>FDEL.EXE</h3>
-            <p><strong>File deletion utility.</strong> Permanently remove files or directory trees from the DOS command line without a confirmation prompt.</p>
+            <h3>FDEL.EXE <span>File deletion utility</span></h3>
+            <p>Remove files or directory trees from the command line without a confirmation prompt.</p>
             <figure>
               <a href="screenshots/fdel.png"><img src="screenshots/fdel.png" width="640" height="400" loading="lazy" alt="DOS shows the directory before and after FDEL removes two .BAK files and retains REPORT.TXT."></a>
-              <figcaption>Clearing obsolete .BAK files from a scratch folder</figcaption>
+              <figcaption>Clearing temporary backup files from a scratch folder</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/fdel.zip" download aria-label="Download FDEL ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="fdel" data-asset="fdel-0a3bc86cd6dea8e1370108b1d0a2b1e5e38ad61708213f2a6bfed00babaacf46.zip" data-version="1.0.0">Version 1.0.0 · 19 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-cpu">
-            <h3>CPU.EXE</h3>
-            <p><strong>DOS CPU benchmark.</strong> Measure real-mode instruction throughput and see its approximate 486DX2-equivalent speed in MHz. Run it after changing your emulator’s CPU speed setting to compare results.</p>
+            <h3>CPU.EXE <span>CPU benchmark</span></h3>
+            <p>Estimate 486DX2-equivalent speed from real-mode instruction throughput.</p>
             <figure>
               <a href="screenshots/cpu.png"><img src="screenshots/cpu.png" width="640" height="400" loading="lazy" alt="CPU reports 26,275 instructions per millisecond and about 64.7 MHz on the 486DX2 scale."></a>
-              <figcaption>Benchmark at the DOSBox Pure 26,800-cycle preset</figcaption>
+              <figcaption>Checking an emulator’s CPU speed</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/cpu.zip" download aria-label="Download CPU ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="cpu" data-asset="cpu-7c0fe58860366a3e6b8887892f1c7dea0a31acd4b34afebd838c8a3eb287401a.zip" data-version="1.0.0">Version 1.0.0 · 17 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-sessions">
-            <h3>SESSIONS.EXE</h3>
-            <p><strong>Four DOS terminals.</strong> Keep four applications open and switch between them with <kbd>Alt+Shift+F1</kbd> through <kbd>F4</kbd>. Each terminal keeps its own directory, command history, and screen. Tab completes file and directory names. Requires XMS.</p>
+            <h3>SESSIONS.EXE <span>DOS terminal switcher</span></h3>
+            <p>Switch among four DOS sessions with independent command histories, directories, and screens. Requires XMS.</p>
             <figure>
               <a href="screenshots/sessions.png"><img src="screenshots/sessions.png" width="640" height="400" loading="lazy" alt="The Green CRT workspace list shows three suspended programs and a fourth terminal ready to open."></a>
-              <figcaption>Green CRT workspace list with WRITE, DBASE, and CODE suspended</figcaption>
+              <figcaption>Switching between a manuscript, a database, and source code</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/sessions.zip" download aria-label="Download SESSIONS ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="sessions" data-asset="sessions-7fd6b70d1ded0eb51756c39cf457d02f96740c9287d2234959ad2e717e1afb33.zip" data-version="1.4.1">Version 1.4.1 · 34 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-chat">
-            <h3>CHAT.EXE</h3>
-            <p><strong>LAN chat over IPX.</strong> Host or join an IRC-style room for up to 16 people from the same DOS application. Send highlighted messages, ping other users, and browse recent chat history. Requires IPX networking.</p>
+            <h3>CHAT.EXE <span>IPX LAN chat</span></h3>
+            <p>Host or join a chat room for up to 16 people on an IPX network.</p>
             <figure>
               <a href="screenshots/chat.png"><img src="screenshots/chat.png" width="640" height="400" loading="lazy" alt="CHAT hosts the BUDOSTACK room in Green CRT with a welcome message and the user list."></a>
-              <figcaption>Hosting a LAN chat room in Green CRT</figcaption>
+              <figcaption>Running a chat room on a local network</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/chat.zip" download aria-label="Download CHAT ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="chat" data-asset="chat-504a133478a7c71ae2511d9a288b0fb390570c3a7f9a9ca7689f1f07dfe7822c.zip" data-version="1.1.1">Version 1.1.1 · 30 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
           </article>
           <article class="app" id="app-intro">
-            <h3>INTRO.EXE</h3>
-            <p><strong>VGA startup sequence.</strong> Play the BUDOSTACK startup animation and PC speaker tune from DOS or AUTOEXEC.BAT.</p>
+            <h3>INTRO.EXE <span>VGA startup sequence</span></h3>
+            <p>Play the BUDOSTACK startup animation and tune from the DOS prompt or AUTOEXEC.BAT.</p>
             <figure>
               <a href="screenshots/intro.png"><img src="screenshots/intro.png" width="640" height="480" loading="lazy" alt="A karateka faces a PC displaying BUDOSTACK in the VGA startup sequence."></a>
-              <figcaption>At full brightness during the startup sequence</figcaption>
+              <figcaption>The BUDOSTACK startup screen</figcaption>
             </figure>
-            <div class="download">
-              <a class="button" href="releases/intro.zip" download aria-label="Download INTRO ZIP"><span aria-hidden="true">↓</span> Download ZIP</a>
-              <span class="file-info" data-release="intro" data-asset="intro-24f94406d77a8055ae919d5facc0b1dc4e2ef0043a5630e7e1a704cb69fad4c0.zip" data-version="1.0.0">Version 1.0.0 · 55 KiB</span>
-              <span class="file-info" data-download-stats hidden></span>
-            </div>
+          </article>
+          <article class="app" id="app-getpath">
+            <h3>GETPATH.EXE <span>Batch scripting utility</span></h3>
+            <p>Print the current directory or generate a SET command for a batch script.</p>
+            <figure>
+              <a href="screenshots/getpath.png"><img src="screenshots/getpath.png" width="640" height="400" loading="lazy" alt="DOS prompt showing GETPATH printing the current project directory"></a>
+              <figcaption>Reading the current project directory</figcaption>
+            </figure>
+          </article>
+          <article class="app" id="app-prompt">
+            <h3>PROMPT.EXE <span>Batch scripting utility</span></h3>
+            <p>Ask for a single-key response and branch on the result in a batch script.</p>
+            <figure>
+              <a href="screenshots/prompt.png"><img src="screenshots/prompt.png" width="640" height="400" loading="lazy" alt="DOS prompt showing the question Create a backup with Y and N options"></a>
+              <figcaption>Asking for confirmation before creating a backup</figcaption>
+            </figure>
+          </article>
+          <article class="app" id="app-text">
+            <h3>TEXT.EXE <span>Text file utility</span></h3>
+            <p>Search, insert, or remove lines in a text file from a batch script.</p>
+            <figure>
+              <a href="screenshots/text.png"><img src="screenshots/text.png" width="640" height="400" loading="lazy" alt="DOS prompt showing TEXT adding Review checklist to NOTES.TXT"></a>
+              <figcaption>Adding a checklist item to project notes</figcaption>
+            </figure>
+          </article>
+          <article class="app" id="app-theme">
+            <h3>THEME.EXE <span>Appearance settings</span></h3>
+            <p>Set the color theme used across compatible BUDOSTACK applications.</p>
+            <figure>
+              <a href="screenshots/theme.png"><img src="screenshots/theme.png" width="640" height="400" loading="lazy" alt="THEME menu offering Default MS-DOS and Green CRT palettes"></a>
+              <figcaption>Choosing a palette for the DOS workspace</figcaption>
+            </figure>
           </article>
         </div>
-      </details>
+      </section>
     </main>
 
     <footer>
@@ -322,7 +275,6 @@
       <a href="#top">Back to top ↑</a>
     </footer>
   </div>
-  <script type="module" src="downloads.mjs?v=20261117-clicks"></script>
-  <script type="module" src="click-counters.mjs?v=20261117-clicks"></script>
+  <script type="module" src="click-counters.mjs?v=20261129-bundle"></script>
 </body>
 </html>
