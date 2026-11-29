@@ -58,7 +58,6 @@
   --font-cover: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
   --font-mono: "Liberation Mono", "Courier New", monospace;
   --gutter: clamp(14px, 3vw, 35px);
-  --headline-size: clamp(2.15rem, 5.2vw, 4.7rem);
 }
 
 * { box-sizing: border-box; }
@@ -141,7 +140,7 @@ code, kbd, samp, pre { font-family: var(--font-mono); font-weight: 400; }
 .menu a {
   padding: 8px clamp(8px, 2.3vw, 27px);
   color: var(--header-text);
-  font: 700 .94rem/1.23 var(--font-body);
+  font: 600 .94rem/1.23 var(--font-display);
   letter-spacing: .06em;
   text-decoration: none;
   text-transform: uppercase;
@@ -171,7 +170,7 @@ main { padding: var(--gutter); }
 }
 .cover h1 {
   margin: 0;
-  font: 700 var(--headline-size)/.97 var(--font-body);
+  font: 700 clamp(2.15rem, 5.2vw, 4.7rem)/.97 var(--font-body);
   letter-spacing: -.035em;
 }
 .cover-deck {
@@ -182,7 +181,7 @@ main { padding: var(--gutter); }
 .cover-links { display: grid; justify-items: start; gap: 6px; }
 .cover-links a {
   color: var(--header-text);
-  font: 700 1rem/1.16 var(--font-body);
+  font: 800 1rem/1.16 var(--font-cover);
   text-decoration-thickness: 1px;
 }
 .cover-links a:hover, .cover-links span { color: #ffe68c; }
@@ -221,14 +220,14 @@ main { padding: var(--gutter); }
 .contents li:last-child { padding-right: 0; border-right: 0; }
 .contents a { display: grid; gap: 3px; color: var(--text); text-decoration: none; }
 .contents a:hover strong { color: var(--link); text-decoration: underline; }
-.contents-section { color: var(--link); font: 700 .92rem/1.1 var(--font-body); text-transform: uppercase; letter-spacing: .07em; }
-.contents strong { font: 700 clamp(1.3rem, 2.6vw, 2rem)/1.05 var(--font-body); }
+.contents-section { color: var(--link); font: 700 .92rem/1.1 var(--font-display); text-transform: uppercase; letter-spacing: .07em; }
+.contents strong { font: 700 clamp(1.3rem, 2.6vw, 2rem)/.98 var(--font-display); }
 .contents a > span:last-child { color: var(--muted-text); font-size: .91rem; line-height: 1.2; }
 
 .editorial-header { margin: 0 0 1rem; }
 .editorial-header h1, .editorial-header h2 {
   margin: 0;
-  font: 700 var(--headline-size)/1.02 var(--font-body);
+  font: 700 clamp(2.35rem, 5.5vw, 4.2rem)/1.02 var(--font-body);
   letter-spacing: -.035em;
 }
 .about-document {
@@ -246,7 +245,7 @@ main { padding: var(--gutter); }
 }
 .about-copy { grid-column: 1; grid-row: 2; max-width: 65ch; }
 .about-copy p { margin: 0 0 .9em; }
-.about-copy p:not(:last-child) { font-size: 1.16rem; line-height: 1.34; }
+.about-copy p:first-child { font-size: 1.16rem; line-height: 1.34; }
 .about-copy p:first-child::first-letter {
   float: left;
   margin: 0 .08em 0 0;
@@ -278,7 +277,7 @@ main { padding: var(--gutter); }
   flex-wrap: wrap;
   gap: 4px 16px;
   margin: 10px 0 14px;
-  font: 700 .95rem/1.3 var(--font-body);
+  font: 600 .95rem/1.3 var(--font-display);
 }
 .game-index a { padding-block: 4px; }
 .games-disclaimer { padding: 8px 12px 10px; background: #f0dfae; border-top-width: 2px; }
@@ -352,7 +351,7 @@ main { padding: var(--gutter); }
   border: 1px solid var(--hover);
   background: var(--button-bg);
   color: var(--button-text);
-  font: 700 .9rem/1.2 var(--font-body);
+  font: 700 .9rem/1.2 var(--font-display);
   letter-spacing: .04em;
   text-decoration: none;
   text-transform: uppercase;
@@ -382,7 +381,7 @@ figcaption { margin-top: 5px; color: var(--muted-text); font: italic .91rem/1.25
 }
 .titlebar h1, .titlebar h2 {
   margin: 0;
-  font: 700 var(--headline-size)/1.04 var(--font-body);
+  font: 700 clamp(2.1rem, 5vw, 3.5rem)/1.04 var(--font-body);
   letter-spacing: -.03em;
 }
 .titlebar a { font: .8rem/1.4 var(--font-mono); }
@@ -395,10 +394,6 @@ figcaption { margin-top: 5px; color: var(--muted-text); font: italic .91rem/1.25
 .news-window .document h2 { margin: 1em 0 .35em; padding-top: .4em; border-top: 1px solid var(--border); color: var(--link); }
 .news-window .document h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .news-window .document h2 + p { margin-top: 0; }
-.news-window .document a:is([href^="applications.html"], [href^="games/"], [href^="releases/"]) {
-  font-family: var(--font-body);
-  font-weight: 700;
-}
 .document ol { padding-left: 1.5em; }
 .document img { max-width: 100%; }
 .document pre { overflow-x: auto; padding: 10px; background: var(--page-bg); }
@@ -422,7 +417,7 @@ footer {
 
 @media (max-width: 760px) {
   .site { width: calc(100% - 18px); margin: 9px auto; box-shadow: 3px 4px 0 #3d2a232c; }
-  :root { --headline-size: clamp(2.15rem, 5.5vw, 3.5rem); }
+  .cover h1 { font-size: clamp(2.15rem, 5.5vw, 3.5rem); }
 }
 @media (max-width: 590px) {
   .masthead { padding-bottom: 10px; }
@@ -439,7 +434,7 @@ footer {
   }
   .review-heading { padding-inline: 8px; }
   .cover-copy { padding: 18px; }
-  :root { --headline-size: clamp(2.05rem, 8.5vw, 3.25rem); }
+  .cover h1 { font-size: clamp(2.05rem, 8.5vw, 3.25rem); }
   .cover-art { border-left: 0; border-top: 1px solid var(--text); }
   .cover-art img { height: auto; }
   .cover-deck { max-width: 32ch; }
