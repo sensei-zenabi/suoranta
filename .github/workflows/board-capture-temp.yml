@@ -1,60 +1,28 @@
-name: Capture Dustline BOARD workspace
+name: Verify the published BOARD screenshot
 on:
   pull_request:
     paths:
       - .github/workflows/board-capture-temp.yml
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  capture:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Install DOSBox and a virtual display
+      - name: Check the published page, image and BOARD file
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends dosbox xvfb xauth xdotool imagemagick
-      - name: Capture the DOS program
-        env:
-          SDL_AUDIODRIVER: dummy
-        run: |
-          mkdir -p dos cap
-          unzip -p releases/commands.zip BIN/BOARD.EXE >dos/BOARD.EXE
-          cp samples/dustline.brd dos/DUSTLINE.BRD
-          cat > capture.conf <<EOF
-          [sdl]
-          output=surface
-          [dosbox]
-          captures=$PWD/cap
-          [render]
-          frameskip=0
-          scaler=none
-          [cpu]
-          core=normal
-          cputype=486_slow
-          cycles=fixed 27000
-          [autoexec]
-          mount c "$PWD/dos"
-          c:
-          board DUSTLINE.BRD
-          EOF
-          xvfb-run -a bash -e <<'BASH'
-          dosbox -conf capture.conf > dosbox.log 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          window=$(timeout 20 xdotool search --sync --onlyvisible --name DOSBox | head -n1)
-          xdotool windowfocus --sync "$window"
-          sleep 4
-          xdotool getwindowname "$window"
-          cat dosbox.log
-          import -window "$window" -strip PNG:cap/board.png
-          BASH
-          shot=cap/board.png
-          test -s "$shot"
-          identify "$shot"
-          printf '%s\n' 'BOARD_PNG_BEGIN'
-          base64 -w 120 "$shot"
-          printf '%s\n' 'BOARD_PNG_END'
+          site=https://www.budostack.com
+          for attempt in $(seq 1 24); do
+            if curl -fsS --max-time 10 "$site/applications.html?verify=34042bb-$attempt" -o page.html &&
+               grep -Fq 'src="screenshots/kanban.png"' page.html &&
+               curl -fsS --max-time 10 "$site/screenshots/kanban.png" -o kanban.png &&
+               test "$(git hash-object kanban.png)" = b2a968cdcb9b5f49e53cf29cc88f89d8f027c384 &&
+               curl -fsS --max-time 10 "$site/samples/dustline.brd" -o dustline.brd &&
+               test "$(git hash-object dustline.brd)" = e4b885133e07aac0b80494746d7fc575f1b83cd6; then
+              echo 'Published Applications page references the verified BOARD capture and workspace.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Timed out waiting for the published Applications page.'
+          exit 1
