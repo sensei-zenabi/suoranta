@@ -66,6 +66,27 @@
 .feature-copy p { margin: 0 0 .7em; }
 .feature-copy p:last-child { margin-bottom: 0; }
 .feature-figures { display: grid; gap: 16px; }
+.feature-kanban {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: .9rem/1.35 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.feature-kanban caption {
+  padding: 6px 0;
+  text-align: left;
+  font-weight: 700;
+}
+.feature-kanban th, .feature-kanban td {
+  padding: 6px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.feature-kanban th { border-bottom-color: var(--text); }
+.feature-kanban small { font-size: .82em; }
+
 .commands-feature figcaption strong { font-style: normal; }
 
 .feature-close {
