@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#eee5ce">
   <title>Applications | BUDOSTACK Commands for MS-DOS</title>
   <link rel="stylesheet" href="style.css?v=serif-prose-1">
-  <link rel="stylesheet" href="applications.css?v=commands-feature-1">
+  <link rel="stylesheet" href="applications.css?v=commands-feature-2">
 </head>
 <body id="top">
   <div class="site">
@@ -73,28 +73,34 @@
         <header class="feature-header">
           <p class="print-heading">Software Review</p>
           <h2 id="applications-title">A working desk on a 486</h2>
-          <p class="review-deck">A small computer exhibit puts the word processor, the database and four DOS workspaces to work.</p>
+          <p class="review-deck">A visitor guide, a print budget and a diskette catalog put the DOS suite’s range to the test.</p>
         </header>
 
-        <p class="feature-lead">Put a 486 to work on a small computer exhibit and the jobs pile up quickly. The visitor guide needs a first draft, the print estimate keeps changing, and every diskette in the display case needs a catalog record. Commands brings the word processor, spreadsheet and database to the same DOS prompt, along with a planner, programming tools and the utilities to keep the files in order.</p>
+        <p class="feature-lead">How much of a project could you run from a single 486? For this review, we gave BUDOSTACK Commands a fictional assignment. North Quay Museum is preparing <em>The Offline Desk</em>, a small exhibit about everyday computing in the 1990s. It needs a visitor guide, a print budget and a catalog of the diskettes going on display. Those jobs give us a way to see how the suite’s writing, planning, database and DOS tools fit together.</p>
 
         <section class="feature-chapter" aria-labelledby="feature-writing">
           <div class="feature-copy">
             <h3 id="feature-writing">From draft to proof</h3>
-            <p>In <strong id="app-write">WRITE</strong>, give the guide’s headings and collection notes their own paragraph styles so the next page follows the same layout. Then open the same document in <strong id="app-read">READ</strong> to proof it in page view. When the copy is ready for someone working on a modern PC, send an RTF export and keep the original manuscript for revisions.</p>
-            <p>Behind the guide is an opening date. Use <strong id="app-board">BOARD</strong> to see which jobs still need doing, and <strong id="app-calendar">CALENDAR</strong> to put the rehearsal on the schedule. A <strong id="app-sheet">SHEET</strong> worksheet keeps the print estimate current as quantities and supplier prices change.</p>
+            <p>The guide opens with a short piece on the office diskette. In <strong id="app-write">WRITE</strong>, paragraph styles give the section heading, the body and the collection note a consistent treatment across the manuscript. <strong id="app-read">READ</strong> opens the same PPR file in a paginated view, where it is easier to judge the spacing and see how much of the piece fits on the first page. WRITE’s RTF export gives an editor on a modern PC a copy to work from.</p>
+            <p>The guide also has a deadline and a cost. <strong id="app-board">BOARD</strong> tracks the jobs still outstanding, while <strong id="app-calendar">CALENDAR</strong> gives the rehearsal a date. In <strong id="app-sheet">SHEET</strong>, the print estimate can be recalculated as quantities and supplier prices change.</p>
           </div>
-          <figure class="showcase">
-            <a href="screenshots/write.png"><img src="screenshots/write.png" width="640" height="400" loading="lazy" alt="The Offline Desk exhibit guide in WRITE, with numbered sections and an indented collection note."></a>
-            <figcaption><strong>WRITE.</strong> The guide sets a note about an original inventory disk apart from the instructions visitors will follow at the demo station.</figcaption>
-          </figure>
+          <div class="feature-figures">
+            <figure class="showcase">
+              <a href="screenshots/write.png"><img src="screenshots/write.png" width="640" height="400" loading="lazy" alt="WRITE shows the opening of The Offline Desk guide, including The office on a disk and its indented collection note."></a>
+              <figcaption><strong>WRITE.</strong> In the manuscript, an indented collection note links “The office on a disk” to a specific exhibit object, accession NQM-024.</figcaption>
+            </figure>
+            <figure class="showcase">
+              <a href="screenshots/read.png"><img src="screenshots/read.png" width="640" height="400" loading="lazy" alt="READ shows page one of the same guide, with The office on a disk and its collection note above the page controls."></a>
+              <figcaption><strong>READ.</strong> The same passage in page view. Page one ends with the collection note, which stays with the passage it refers to.</figcaption>
+            </figure>
+          </div>
         </section>
 
         <section class="feature-chapter" aria-labelledby="feature-catalog">
           <div class="feature-copy">
-            <h3 id="feature-catalog">Give every disk a record</h3>
-            <p>The workshop disk in Gallery 2 has an accession number, a place in the case and instructions for handling the original. In <strong id="app-dbase">DBASE</strong>, that is an object record. Keep the preservation images in a related table so they can be looked up separately and traced back to the objects they came from.</p>
-            <p>At the imaging bench, <strong id="app-dskmnt">DSKMNT</strong> inspects a disk image’s format and <strong id="app-explorer">EXPLORER</strong> shows the working directory beside its backup. Draw the intake procedure in <strong id="app-flow">FLOW</strong> and export it as plain text for the handling instructions.</p>
+            <h3 id="feature-catalog">An inventory with a paper trail</h3>
+            <p>The inventory disk mentioned in the guide is also an object in the collection. Its <strong id="app-dbase">DBASE</strong> record holds the accession number, display location and handling notes. A related table can list preservation images, so the exhibit team can trace each image back to the original disk without repeating the object details in every record.</p>
+            <p>The smaller tools have a place in the same workflow. At the imaging bench, <strong id="app-dskmnt">DSKMNT</strong> inspects a disk image’s format and <strong id="app-explorer">EXPLORER</strong> puts the working directory and its backup side by side. <strong id="app-flow">FLOW</strong> can turn the intake procedure into a diagram and export it as plain text for the handling instructions.</p>
           </div>
           <figure class="showcase">
             <a href="screenshots/dbase.png"><img src="screenshots/dbase.png" width="640" height="400" loading="lazy" alt="DBASE shows accession NQM-024, a 1994 workshop inventory disk assigned to Gallery 2, case A."></a>
@@ -104,9 +110,9 @@
 
         <section class="feature-chapter" aria-labelledby="feature-workspaces">
           <div class="feature-copy">
-            <h3 id="feature-workspaces">Keep your place at the prompt</h3>
-            <p>Leave the guide open and switch to a second prompt to revise the budget or work on a checksum routine in <strong id="app-code">CODE</strong>. With XMS available, <strong id="app-sessions">SESSIONS</strong> gives you four DOS workspaces, each with its own current directory and command history. Switch back and the guide is still where you left it.</p>
-            <p>The suite reaches down to the batch file, too. A short script can ask before starting a backup, file a set of reports, or add a missing line to a checklist. On the programming side, CODE can build and run a C project with a separately installed Open Watcom toolchain.</p>
+            <h3 id="feature-workspaces">Four workspaces at the DOS prompt</h3>
+            <p>The project starts to feel like a suite when the guide, budget and checksum routine all need attention in the same afternoon. With XMS available, <strong id="app-sessions">SESSIONS</strong> provides four DOS workspaces, each with its own current directory and command history. The guide can stay open while the budget is revised or a checksum routine is edited in <strong id="app-code">CODE</strong>.</p>
+            <p>The DOS utilities cover the recurring chores. A batch file can prompt before a backup, archive a set of reports or add a missing line to the opening checklist. For C projects, CODE can build and run from the editor with a separate Open Watcom installation.</p>
           </div>
           <figure class="showcase">
             <a href="screenshots/sessions.png"><img src="screenshots/sessions.png" width="640" height="400" loading="lazy" alt="The SESSIONS workspace menu shows three suspended DOS terminals and one ready to open."></a>
@@ -115,7 +121,7 @@
         </section>
 
         <div class="feature-close">
-          <p>The exhibit could just as easily be your workshop inventory or the next issue of a club newsletter. Commands makes sense when one project leaves you with several kinds of work on the same desk. You can write the instructions, keep the numbers straight and come back to a job halfway through, all on the 486.</p>
+          <p>Producing a club newsletter, cataloging a collection or keeping workshop records calls for much the same mix of tools. Commands is at its best when those jobs overlap. A draft can move from editing to proofing in the same file, the budget and inventory have tools of their own, and SESSIONS lets each job keep its place on the 486.</p>
           <a href="#commands-download">Get the complete bundle ↑</a>
         </div>
       </article>
