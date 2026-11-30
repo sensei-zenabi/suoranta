@@ -1,0 +1,59 @@
+name: Capture Dustline BOARD workspace
+on:
+  pull_request:
+    paths:
+      - .github/workflows/board-capture-temp.yml
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install DOSBox and a virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dosbox xvfb xauth xdotool imagemagick
+      - name: Capture the DOS program
+        env:
+          SDL_AUDIODRIVER: dummy
+        run: |
+          mkdir -p dos cap
+          unzip -p releases/commands.zip BIN/BOARD.EXE >dos/BOARD.EXE
+          cp samples/dustline.brd dos/DUSTLINE.BRD
+          cat > capture.conf <<EOF
+          [sdl]
+          output=surface
+          [dosbox]
+          captures=$PWD/cap
+          [render]
+          frameskip=0
+          scaler=none
+          [cpu]
+          core=normal
+          cputype=486_slow
+          cycles=fixed 27000
+          [autoexec]
+          mount c "$PWD/dos"
+          c:
+          board DUSTLINE.BRD
+          EOF
+          xvfb-run -a bash -e <<'BASH'
+          dosbox -conf capture.conf > dosbox.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          window=$(timeout 20 xdotool search --sync --onlyvisible --name DOSBox | head -n1)
+          xdotool windowfocus --sync "$window"
+          sleep 4
+          xdotool key ctrl+F5
+          sleep 2
+          BASH
+          shot=$(find cap -maxdepth 1 -name '*.png' -print -quit)
+          test -s "$shot"
+          identify "$shot"
+          printf '%s\n' 'BOARD_PNG_BEGIN'
+          base64 -w 120 "$shot"
+          printf '%s\n' 'BOARD_PNG_END'
