@@ -1,3 +1,7 @@
+## CMATH 1.1.5 · 30 November 2026
+
+CMATH scrolls scripts without flashing blank or partially redrawn rows. Get the update in the [BUDOSTACK Commands bundle](applications.html#commands).
+
 ## Default MS-DOS colors for BUDOSTACK Commands · 29 November 2026
 
 The updated [BUDOSTACK Commands bundle](applications.html#commands) starts in Default MS-DOS colors, including the SESSIONS prompts. Use [THEME 1.0.1](applications.html#app-theme) to enable Green CRT across the suite with `THEME /GREEN`.
