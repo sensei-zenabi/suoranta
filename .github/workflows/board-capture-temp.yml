@@ -48,10 +48,11 @@ jobs:
           window=$(timeout 20 xdotool search --sync --onlyvisible --name DOSBox | head -n1)
           xdotool windowfocus --sync "$window"
           sleep 4
-          xdotool key ctrl+F5
-          sleep 2
+          xdotool getwindowname "$window"
+          cat dosbox.log
+          import -window "$window" -strip PNG:cap/board.png
           BASH
-          shot=$(find cap -maxdepth 1 -name '*.png' -print -quit)
+          shot=cap/board.png
           test -s "$shot"
           identify "$shot"
           printf '%s\n' 'BOARD_PNG_BEGIN'
