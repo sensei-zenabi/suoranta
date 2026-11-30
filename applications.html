@@ -93,332 +93,185 @@
       <article class="commands-feature" id="applications" aria-labelledby="applications-title">
         <header class="feature-header">
           <p class="print-heading">Software Review</p>
-          <h2 id="applications-title">Complete Productivity Suite</h2>
-          <p class="review-deck">
-            A Short History of the Engineering Workstation
-          </p>
+          <h2 id="applications-title">Making a Game for MS-DOS</h2>
+          <p class="review-deck">From the first design notes to a playable lap on a 486</p>
         </header>
 
         <p class="feature-lead">
-          <em>Just how ambitious a project can you tackle with a handful of 486/DX2 machines?</em>
-          <br>
-          <em>Has the embedded software industry really advanced since the 1980s,
-          or has the noise simply begun to outweigh the signal?</em>
+          <em>What would it take to build a video game on the same 486 you intend to play it on?</em>
+          In the DOS era, a word processor could hold the game design, a database could
+          track bugs and a compiler such as Turbo C could turn the game loop into an executable.
+          Once the build ran, the hardware had the final word. A hairpin that looked good on
+          paper still had to feel right at the keyboard.
         </p>
 
         <p class="feature-lead">
-          The arrival of the personal computer in the early 1980s brought about
-          something of a revolution in the engineering office. Tasks previously
-          reserved for expensive mainframes and rooms full of filing cabinets
-          could now be carried out on a machine sitting on one's own desk.
-        </p>
-
-        <p class="feature-lead">
-          Database packages such as <b>Paradox</b>, introduced in 1985,
-          provided the means to maintain product requirements, design changes
-          and test records. <b>WordStar</b> and <b>WordPerfect</b> transformed
-          the preparation of technical specifications, while <b>Lotus 1-2-3</b>
-          put engineering calculations and project planning within easy reach.
-          Flowcharts and structured design methods helped engineers establish
-          the logic of a system before committing it to program code.
-        </p>
-
-        <p class="feature-lead">
-          The programmer was equally well catered for. <b>Turbo Pascal</b>
-          and <b>Turbo C</b> brought affordable programming environments to
-          the desktop. By the time the 486/DX2 arrived in 1992, the personal
-          computer had become a serious engineering instrument, complete
-          with networking facilities and considerable storage capacity.
-        </p>
-
-        <p class="feature-lead">
-          Several decades later, our engineering tools have acquired
-          sophisticated graphical interfaces, distributed databases and
-          automated workflows. Yet the fundamental work of the engineer
-          remains remarkably familiar. Requirements must be established,
-          specifications drawn up, algorithms devised and programs written.
-          One might reasonably ask how much of today's computing capacity
-          is actually devoted to these tasks.
-        </p>
-
-        <p class="review-deck">
-            The BUDOSTACK Project?
-        </p>
-
-        <p class="feature-lead">
-          It was with these observations in mind that the
-          <b>BUDOSTACK software suite</b> was developed: a legally distributable
-          collection of applications for MS-DOS-compatible machinery,
-          supporting the essential workflows of contemporary engineering
-          without relying on discontinued commercial software. <em>But, in the 
-          age of AI, all developed by a single developer, instead of a 
-          corporation.</em>
-        </p>
-
-        <p class="feature-lead">
-          We decided to put <b>BUDOSTACK</b> through its paces using
-          <em>an imaginary team of engineers charged with the development
-          of an embedded product</em>. In the following sections, we shall
-          follow their work from requirements engineering and project
-          planning through to technical design and software implementation.
-        </p>
-
-        <p class="feature-lead">
-          The question is not whether a 486 can compete with a modern
-          computer, but how much computing power an engineer actually needs.
-          After all, the measure of an engineering workstation ought not
-          to be the sophistication of the machinery, but the sophistication
-          of the work accomplished with it.
+          Our fictional team is making <strong>Dustline</strong>, a top-down rally time trial
+          for a 486DX2/66 with 320×200 VGA graphics. The first playable build has one car,
+          one gravel course called Quarry Loop and a simple rule. A lap counts only after
+          the driver passes three checkpoints in order. The team uses
+          <strong>BUDOSTACK Commands</strong> to carry that rule from the design notes
+          through C source code to a playtest.
         </p>
 
         <section class="feature-chapter" aria-labelledby="feature-writing">
           <div class="feature-copy">
-            <h3 id="feature-writing">Plan and Manage</h3>
-            
+            <h3 id="feature-writing">Plan the first playable build</h3>
             <p>
-              The first order of business in any engineering project is to establish just what the product is 
-              supposed to do. 
+              In <strong>DBASE.EXE</strong>, the team writes an acceptance check for the checkpoint
+              rule. Skip checkpoint 2 on Quarry Loop, then cross the finish line. The timer should
+              keep running. A separate record defines what must reset when the player starts another
+              run.
             </p>
-
             <p>
-              With <b>DBASE.EXE</b>, we can set up a requirements database covering the various 
-              engineering disciplines, from hardware and software to system integration and verification. 
-              Each discipline can derive its own requirements from the product specifications, providing a 
-              common reference throughout the development project.
+              The team uses <strong>BOARD.EXE</strong> to assign track layout, car handling and lap
+              validation. <strong>CALENDAR.EXE</strong> reserves time on the target 486 for the
+              first build and the checkpoint and retry playtests.
             </p>
-
-            <p>
-              With the requirements established, we turn to <b>BOARD.EXE</b>. Using the Kanban method, the engineering 
-              team can arrange its work into individual tasks, assign responsibilities and follow progress from 
-              the drawing board to completion. At a glance, the project leader can see what is under development, 
-              what is awaiting attention and where the bottlenecks lie.
-            </p>
-
-            <p>
-              Finally, <b>CALENDAR.EXE</b> provides the means to lay out the project schedule (<em>...or in the example case a
-              mix of professional and personal ones</em>). Development milestones, design reviews, integration activities 
-              and project gates can all be placed on the calendar, giving the team a common timetable against which 
-              to measure its progress.
-            </p>
-
-            <p>
-              Between these three programs, we have the makings of a complete project management system — running 
-              quite comfortably on a bunch of 486/DX2 PCs!
-            </p>
-
           </div>
           <div class="feature-figures">
             <figure class="showcase">
-              <a href="screenshots/dbase.png">
-                <img src="screenshots/dbase.png" width="640" height="400" loading="lazy" alt="WRITE shows the opening 
-                of The Offline Desk guide, including The office on a disk and its indented collection note.">
+              <a href="screenshots/dbase.png?v=dustline">
+                <img src="screenshots/dbase.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="DBASE displays the checkpoint-order requirement and the test for skipping checkpoint 2.">
               </a>
-              <figcaption>
-                <strong>DBASE.EXE</strong> Build cross-disciplined databases for requirements. Create dependencies
-                for change management and produce reports to indicate progress.
-              </figcaption>
+              <figcaption><strong>DBASE.EXE</strong> Record REQ-01 makes a missed checkpoint a repeatable playtest.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/board.png">
-                <img src="screenshots/board.png" width="640" height="400" loading="lazy" alt="READ shows page 
-                one of the same guide, with The office on a disk and its collection note above the page controls.">
+              <a href="screenshots/board.png?v=dustline">
+                <img src="screenshots/board.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="BOARD displays Dustline tasks for the track, car handling and playtesting.">
               </a>
-              <figcaption>
-                <strong>BOARD.EXE</strong> Build multi-dimensional workspaces, or track team tasks in KanBan view.
-              </figcaption>
+              <figcaption><strong>BOARD.EXE</strong> Assign the Quarry Loop layout, gravel tuning and checkpoint test.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/calendar.png">
-                <img src="screenshots/calendar.png" width="640" height="400" loading="lazy" alt="READ shows page 
-                one of the same guide, with The office on a disk and its collection note above the page controls.">
+              <a href="screenshots/calendar.png?v=dustline">
+                <img src="screenshots/calendar.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="CALENDAR displays the week of the first Dustline build, including the checkpoint and retry playtests.">
               </a>
-              <figcaption>
-                <strong>CALENDAR.EXE</strong> Organize your weeks and months, write MEMOs and track your milestones!
-              </figcaption>
+              <figcaption><strong>CALENDAR.EXE</strong> Schedule the first 486 build and its playtest sessions.</figcaption>
             </figure>
           </div>
         </section>
 
         <section class="feature-chapter" aria-labelledby="feature-catalog">
           <div class="feature-copy">
-            <h3 id="feature-catalog">Design and Illustrate</h3>
-            
+            <h3 id="feature-catalog">Design the lap</h3>
             <p>
-              With the requirements in place and the project underway, it's time to get down to the business of 
-              engineering.
+              The team records the rules, VGA target and 30 Hz simulation tick in
+              <strong>WRITE.EXE</strong>. The design notes also set a handling question for Quarry
+              Loop. How much speed should the car lose when the player lifts off the throttle before
+              the gravel hairpin?
             </p>
-            
             <p>
-              <b>WRITE.EXE</b> provides a straightforward word processing environment in which engineers can prepare 
-              their technical specifications. Whether documenting hardware interfaces, software architecture or 
-              the operating principles of an embedded system, WRITE.EXE allows the engineer to concentrate on 
-              the technical substance without getting bogged down in elaborate document formatting.
+              In <strong>FLOW.EXE</strong>, the finish-line check branches two ways. If every
+              checkpoint has been passed in order, show the lap time. Otherwise the timer keeps
+              running. <strong>READ.EXE</strong> keeps the design notes at hand during
+              implementation and testing.
             </p>
-
-            <p>
-              Of course, a good illustration is often worth a thousand words. This is where <b>FLOW.EXE</b> comes into 
-              play. Program sequences, state transitions, decision logic and system interactions can all be 
-              illustrated by means of flow diagrams, giving fellow engineers a clearer picture of the proposed 
-              design before a single line of program code is written.
-            </p>
-
-            <p>
-              Used in tandem, WRITE.EXE and FLOW.EXE provide the essentials of a technical design workstation.
-            </p>
-
-            <p> 
-              <em>And all this without taxing the resources of our trusty 486/DX2.</em>
-            </p>
-
           </div>
           <div class="feature-figures">
             <figure class="showcase">
-              <a href="screenshots/write.png">
-                <img src="screenshots/write.png" width="640" height="400" loading="lazy" alt="WRITE shows the opening 
-                of The Offline Desk guide, including The office on a disk and its indented collection note.">
+              <a href="screenshots/write.png?v=dustline">
+                <img src="screenshots/write.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="WRITE displays the Dustline design notes for the first playable build.">
               </a>
-              <figcaption>
-                <strong>WRITE.EXE</strong> Write technical specifications without distractions caused by modern world.
-              </figcaption>
+              <figcaption><strong>WRITE.EXE</strong> Write down the race rules and the 486 and VGA targets in DESIGN.PPR.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/flow.png">
-                <img src="screenshots/flow.png" width="640" height="400" loading="lazy" alt="READ shows page 
-                one of the same guide, with The office on a disk and its collection note above the page controls.">
+              <a href="screenshots/flow.png?v=dustline">
+                <img src="screenshots/flow.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="FLOW displays the finish-line decision, with branches for showing the lap time and keeping the timer running.">
               </a>
-              <figcaption>
-                <strong>FLOW.EXE</strong> Create flow diagrams to illustrate and support technical concepts.
-              </figcaption>
+              <figcaption><strong>FLOW.EXE</strong> Trace both outcomes of crossing the finish line.</figcaption>
+            </figure>
+            <figure class="showcase">
+              <a href="screenshots/read.png?v=dustline">
+                <img src="screenshots/read.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="READ displays DESIGN.PPR, including the missed-checkpoint playtest note.">
+              </a>
+              <figcaption><strong>READ.EXE</strong> Review the same specification before running the missed-checkpoint test.</figcaption>
             </figure>
           </div>
         </section>
 
         <section class="feature-chapter" aria-labelledby="feature-workspaces">
           <div class="feature-copy">
-            <h3 id="feature-workspaces">Implement and Execute</h3>
+            <h3 id="feature-workspaces">Tune and code the prototype</h3>
             <p>
-              With the design specifications completed, we can turn our attention to the
-              engineer's everyday working environment. <b>SESSIONS.EXE</b> allows up to four
-              applications to be kept at hand, making it possible to move between
-              documentation, calculations and program code without repeatedly closing
-              and restarting programs.
+              In <strong>CMATH.EXE</strong>, the team compares retaining 90% or 94% of the car’s
+              speed per tick. From a starting speed of 12 pixels per tick, eight ticks of coasting
+              leave about 5.17 or 7.31 pixels per tick. The team takes the lower value into the next
+              hairpin playtest.
             </p>
-
             <p>
-              <b>READ.EXE</b> provides a distraction-free environment for studying technical
-              specifications. The engineer can devote the entire screen to the document
-              at hand, without the clutter of unnecessary menus and editing controls.
-            </p>
-
-            <p>
-              For the more mathematically inclined, <b>CMATH.EXE</b> provides a convenient
-              means of working out the equations behind an algorithm. Numerical
-              calculations, mathematical models and experimental routines can be
-              developed and evaluated before committing them to the actual program code.
-            </p>
-
-            <p>
-              Next comes <b>CODE.EXE</b>, the programmer's workshop. Here, the engineer can
-              put the design into practice, translating mathematical expressions,
-              flow diagrams and technical specifications into source code. CODE.EXE
-              supports up to three open files to make navigating the source code 
-              feel more fluent.
-            </p>
-
-            <p>
-              Keeping one's hard disk in good order is no small matter either.
-              <b>EXPLORER.EXE</b> takes care of everyday file and directory management,
-              keeping source files, specifications and project data within easy reach.
-            </p>
-
-            <p>
-              And should the engineer need a word with a colleague, <b>CHAT.EXE</b> provides
-              a direct means of communication without leaving the computing environment.
-            </p>
-
-            <p>
-              What we have assembled, then, is a rather capable engineering workstation.
-              From studying a specification and working out an algorithm to writing
-              the actual program and consulting a fellow engineer, the essentials are
-              all there. 
-            </p>
-
-            <p>
-              <em>In the end, it seems, that our modest 486/DX2 still has a surprising amount of 
-              useful work to handle.</em>
+              In <strong>CODE.EXE</strong>, the team edits the lap routine. It advances the
+              checkpoint counter only when the expected checkpoint is reached, and converts ticks to
+              hundredths of a second when the lap finishes. A separate DOS C compiler builds the
+              game. With <strong>SESSIONS.EXE</strong>, the design notes, calculations and source
+              can stay open in separate terminals.
             </p>
           </div>
           <div class="feature-figures">
             <figure class="showcase">
-              <a href="screenshots/sessions.png">
-                <img src="screenshots/sessions.png" width="640" height="400" loading="lazy" alt="WRITE shows the opening 
-                of The Offline Desk guide, including The office on a disk and its indented collection note.">
+              <a href="screenshots/cmath.png?v=dustline">
+                <img src="screenshots/cmath.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="CMATH shows the results of comparing two gravel coast settings over eight ticks.">
               </a>
-              <figcaption>
-                <strong>SESSIONS.EXE</strong> Run four applications simultaneously in dedicated tabs without wasting time
-                to opening and closing them.
-              </figcaption>
+              <figcaption><strong>CMATH.EXE</strong> Run COAST.M to compare the car’s remaining speed before the hairpin.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/read.png">
-                <img src="screenshots/read.png" width="640" height="400" loading="lazy" alt="READ shows page 
-                one of the same guide, with The office on a disk and its collection note above the page controls.">
+              <a href="screenshots/code.png?v=dustline">
+                <img src="screenshots/code.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="CODE displays the C routine that validates checkpoints and records the finishing time.">
               </a>
-              <figcaption>
-                <strong>READ.EXE</strong> Completely distraction free reading of specifications with maximum focus. 
-              </figcaption>
+              <figcaption><strong>CODE.EXE</strong> Edit LAP.C to enforce the checkpoint rule from REQ-01.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/cmath.png">
-                <img src="screenshots/cmath.png" width="640" height="400" loading="lazy" alt="READ shows page 
-                one of the same guide, with The office on a disk and its collection note above the page controls.">
+              <a href="screenshots/sessions.png?v=dustline">
+                <img src="screenshots/sessions.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="SESSIONS displays three suspended terminals and one available terminal.">
               </a>
-              <figcaption>
-                <strong>CMATH.EXE</strong> Do calculations before programming to verify that your algorithms work!
-              </figcaption>
+              <figcaption><strong>SESSIONS.EXE</strong> Keep the design notes, calculations and C source open while switching between tasks.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="feature-chapter" aria-labelledby="feature-playtest">
+          <div class="feature-copy">
+            <h3 id="feature-playtest">Run the playtest</h3>
+            <p>
+              The team uses <strong>EXPLORER.EXE</strong> to compare the working files with a backup
+              before taking the build to the 486. On the first test run, the driver skips checkpoint
+              2 and crosses the finish line. The timer keeps running, as specified.
+            </p>
+            <p>
+              Over IPX, <strong>CHAT.EXE</strong> lets the team share the result and agree on the
+              next run. Complete a clean lap, then press Enter on the results screen and verify that
+              the timer and checkpoint count reset.
+            </p>
+          </div>
+          <div class="feature-figures">
+            <figure class="showcase">
+              <a href="screenshots/explorer.png?v=dustline">
+                <img src="screenshots/explorer.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="EXPLORER shows the Dustline build workspace and backup folders side by side.">
+              </a>
+              <figcaption><strong>EXPLORER.EXE</strong> Compare the working project files with the backup before the playtest.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/code.png">
-                <img src="screenshots/code.png" width="640" height="400" loading="lazy" alt="READ shows page 
-                one of the same guide, with The office on a disk and its collection note above the page controls.">
+              <a href="screenshots/chat.png?v=dustline">
+                <img src="screenshots/chat.png?v=dustline" width="640" height="400" loading="lazy"
+                  alt="CHAT displays a Quarry Loop playtest exchange about a skipped checkpoint and the next retry test.">
               </a>
-              <figcaption>
-                <strong>CODE.EXE</strong> Produce and edit source code using editor with support up to three parallel files.
-              </figcaption>
-            </figure>
-            <figure class="showcase">
-              <a href="screenshots/explorer.png">
-                <img src="screenshots/explorer.png" width="640" height="400" loading="lazy" alt="READ shows page 
-                one of the same guide, with The office on a disk and its collection note above the page controls.">
-              </a>
-              <figcaption>
-                <strong>EXPLORER.EXE</strong> Keep your files and folders in order with twin-pane file explorer.
-              </figcaption>
-            </figure>
-            <figure class="showcase">
-              <a href="screenshots/chat.png">
-                <img src="screenshots/chat.png" width="640" height="400" loading="lazy" alt="READ shows page 
-                one of the same guide, with The office on a disk and its collection note above the page controls.">
-              </a>
-              <figcaption>
-                <strong>CHAT.EXE</strong> Run a team chat over IPXNET and coordinate your activities!
-              </figcaption>
+              <figcaption><strong>CHAT.EXE</strong> Report the missed-checkpoint result and line up a clean lap and retry.</figcaption>
             </figure>
           </div>
         </section>
 
         <div class="feature-close">
-          <p>
-            <em>Disclaimer: All examples, product specifications, requirements,
-            technical designs and engineering scenarios presented in this article
-            are fictional and have been devised for illustrative purposes, drawing
-            upon established engineering literature, generally accepted industry
-            practices and publicly available technical knowledge. They are intended
-            solely to demonstrate the capabilities of the BUDOSTACK software suite
-            and do not represent any actual commercial product, proprietary
-            technology or confidential information. Any resemblance to existing
-            products or engineering projects is coincidental.</em>
-          </p>
+          <p><em>Dustline, Quarry Loop and the team are fictional. The screenshots
+            were captured in BUDOSTACK Commands using files prepared for this example.</em></p>
           <a href="#commands-download">Get the complete bundle ↑</a>
         </div>
       </article>
