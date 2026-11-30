@@ -65,6 +65,7 @@
 }
 .feature-copy p { margin: 0 0 .7em; }
 .feature-copy p:last-child { margin-bottom: 0; }
+.feature-figures { display: grid; gap: 16px; }
 .commands-feature figcaption strong { font-style: normal; }
 
 .feature-close {
