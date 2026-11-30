@@ -6,7 +6,7 @@ Preview from the website repository with `python3 -m http.server 8000`, then ope
 
 ## Page guidelines
 
-- **Applications.** Publish one Commands bundle with one download button and click counter. Give each included program a short introduction and a screenshot of a generic use case. Avoid modem and smart-meter examples.
+- **Applications.** Publish one Commands bundle with one download button and click counter. Present the suite as a magazine-style feature built around a practical project, with a few captioned screenshots that illustrate the workflow. Avoid modem and smart-meter examples.
 - **Games.** Give each title a short description above the download button and include representative screenshots. Keep the button, version, size, upload date, and click count together. Put controls and setup instructions in the game package.
 - **News.** Add a dated, newest-first entry to `news.md` for every published application or game release, including updates to existing titles. Include the title, version, a brief summary of what changed, and a link to the relevant download entry. Commit the News entry with the release.
 - **About.** Keep **BUDOSTACK** and **Ville Suoranta** bold in the opening paragraph. Italicize the closing paragraph and follow it with “Best Regards” and “Ville” on two lines.
