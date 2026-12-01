@@ -94,57 +94,58 @@
         <header class="feature-header">
           <p class="print-heading">Software Review</p>
           <h2 id="applications-title">Making a Game for MS-DOS</h2>
-          <p class="review-deck">How a four-person team gets its first playable rally build onto a 486</p>
+          <p class="review-deck">Implementing rope physics in BOMBTAG on a 486DX2/66</p>
         </header>
 
         <p class="feature-lead">
-          Four people are building <strong>Dustline</strong>, a fictional top-down rally time trial
-          for a 486DX2/66 with 320×200 VGA graphics. Mira owns game design and production, Owen
-          handles gameplay code and builds, Lena makes the track and art, and Nina leads QA. They
-          use <strong>BUDOSTACK Commands</strong> to keep the design, tasks and playtest results
-          together.
+          In <strong>BOMBTAG</strong>, two players swing through a destructible VGA arena.
+          The rope has to bend around a rock ledge without passing through it. If the ledge
+          disappears mid-swing, the rope should straighten while the ceiling hook stays attached.
+          That gives the team a concrete problem to carry from a requirement to a regression test
+          with <strong>BUDOSTACK Commands</strong>.
         </p>
 
         <p class="feature-lead">
-          The first milestone is a build the whole team can test. On Quarry Loop, the player must be
-          able to start a timed run, pass three checkpoints in order, finish and retry from the
-          results screen. The test plan covers both a legal lap and a shortcut past a checkpoint.
-          Production art, sound and additional courses are scheduled for later.
+          Mira owns game design and production, Owen handles physics code and builds, Lena sets up
+          the test terrain, and Nina leads QA. Their first check starts directly beneath a ceiling
+          hook, with a ledge to the right. Swing into the ledge, reel in, then remove the ledge
+          while leaving the hook intact.
         </p>
 
         <section class="feature-chapter" aria-labelledby="feature-writing">
           <div class="feature-copy">
-            <h3 id="feature-writing">Plan the first playable build</h3>
+            <h3 id="feature-writing">Plan the rope change</h3>
             <p>
-              Mira records the lap rules in <strong>DBASE.EXE</strong>. REQ-01 tells Nina how to
-              test the shortcut. Skip checkpoint 2, cross the finish line and confirm that the timer
-              keeps running. <strong>CALENDAR.EXE</strong> reserves the target PC for the first
-              playable build and follow-up tests.
+              Mira records REQ-01 in <strong>DBASE.EXE</strong>. Nina checks that the bend clears
+              and the rope stays attached when the ledge is removed. A second requirement covers the
+              case where the hook itself is removed. <strong>CALENDAR.EXE</strong> reserves the 486
+              for the build and follow-up checks.
             </p>
             <p>
-              The team lays out cards in <strong>BOARD.EXE</strong> as a Kanban board with To do, In
-              progress and Done columns. Each card has an owner and a completion check. The team
-              moves cards between columns by hand, limits work in progress to two cards and moves a
-              task to Done after review or a passing test.
+              In <strong>BOARD.EXE</strong>, the team assigns the work on a Kanban board with To do,
+              In progress and Done columns. Lena’s test layout is reviewed. Owen is checking how
+              reeling changes the free rope length while Nina runs the wrap-and-unwrap check. The
+              team keeps no more than two cards in progress and moves each to Done after review or a
+              passing test.
             </p>
           </div>
           <div class="feature-figures">
             <figure class="showcase">
-              <a href="screenshots/dbase.png?v=dustline">
-                <img src="screenshots/dbase.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="DBASE displays the checkpoint-order requirement and the test for skipping checkpoint 2.">
+              <a href="screenshots/rope-dbase.png">
+                <img src="screenshots/rope-dbase.png" width="640" height="400" loading="lazy"
+                  alt="DBASE shows REQ-01 and the pass condition for removing a ledge without cutting the hook.">
               </a>
-              <figcaption><strong>DBASE.EXE</strong> Record REQ-01 makes a missed checkpoint a repeatable playtest.</figcaption>
+              <figcaption><strong>DBASE.EXE</strong> Track what the rope must do when the ledge disappears.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/kanban.png">
-                <img src="screenshots/kanban.png" width="640" height="400" loading="lazy"
-                  alt="BOARD.EXE displays the Dustline Kanban cards in To do, In progress and Done columns.">
+              <a href="screenshots/rope-board.png">
+                <img src="screenshots/rope-board.png" width="640" height="400" loading="lazy"
+                  alt="BOARD shows six BOMBTAG rope tasks, their owners and their Kanban status.">
               </a>
               <details>
                 <summary>Read the Kanban cards</summary>
                 <table class="feature-kanban">
-                  <caption>Dustline Kanban · Before the first 486 playtest</caption>
+                  <caption>BOMBTAG rope physics · Before the 486 playtest</caption>
                   <thead>
                     <tr>
                       <th scope="col">To do</th>
@@ -154,112 +155,124 @@
                   </thead>
                   <tbody>
                     <tr>
-                      <td>Check frame pacing<br><small>D-17 · Owen</small></td>
-                      <td>Tune gravel coast<br><small>D-14 · Owen</small></td>
-                      <td>Block out Quarry Loop<br><small>D-11 · Lena</small></td>
+                      <td>Check frame pacing<br><small>R-17 · Owen</small></td>
+                      <td>Tune reel length<br><small>R-14 · Owen</small></td>
+                      <td>Lay out test ledge<br><small>R-11 · Lena</small></td>
                     </tr>
                     <tr>
-                      <td>Verify quick retry<br><small>D-18 · Nina</small></td>
-                      <td>Verify checkpoints<br><small>D-15 · Nina</small></td>
-                      <td>Approve lap rules<br><small>D-12 · Mira</small></td>
+                      <td>Verify anchor loss<br><small>R-18 · Nina</small></td>
+                      <td>Test wrap and unwrap<br><small>R-15 · Nina</small></td>
+                      <td>Approve rope rules<br><small>R-12 · Mira</small></td>
                     </tr>
                   </tbody>
                 </table>
               </details>
               <figcaption>
-                <strong>BOARD.EXE</strong> <a href="samples/dustline.brd" download="DUSTLINE.BRD">Download DUSTLINE.BRD</a>
-                and open it with <code>BOARD DUSTLINE.BRD</code>. Press <kbd>M</kbd> to pick up a card,
-                move it with the arrow keys, and press <kbd>M</kbd> again to drop it.
+                <strong>BOARD.EXE</strong> <a href="samples/rope.brd" download="ROPE.BRD">Download ROPE.BRD</a> and open it with <code>BOARD ROPE.BRD</code>. Press <kbd>M</kbd> to pick up a card, move it with the arrow keys, and press <kbd>M</kbd> again to drop it.
               </figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/calendar.png?v=dustline">
-                <img src="screenshots/calendar.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="CALENDAR displays the week of the first Dustline build, including the checkpoint and retry playtests.">
+              <a href="screenshots/rope-calendar.png">
+                <img src="screenshots/rope-calendar.png" width="640" height="400" loading="lazy"
+                  alt="CALENDAR shows the rope logic review, target 486 reservation and playtest slots.">
               </a>
-              <figcaption><strong>CALENDAR.EXE</strong> Schedule the first 486 build and its playtest sessions.</figcaption>
+              <figcaption><strong>CALENDAR.EXE</strong> Reserve the target PC for the rope build and its playtests.</figcaption>
             </figure>
           </div>
         </section>
 
         <section class="feature-chapter" aria-labelledby="feature-catalog">
           <div class="feature-copy">
-            <h3 id="feature-catalog">Design the lap</h3>
+            <h3 id="feature-catalog">Design the rope behavior</h3>
             <p>
-              Mira writes the rules, VGA target and 30 Hz simulation tick in
-              <strong>WRITE.EXE</strong>. Lena blocks out Quarry Loop on a single screen and marks
-              the three checkpoint positions. The layout gives Owen and Nina a repeatable route to
-              the gravel hairpin for the first handling tests.
+              In <strong>WRITE.EXE</strong>, Mira specifies what happens on each 30 Hz physics
+              update. The last bend acts as the pivot, and the segments between that bend and the
+              ceiling hook consume part of the total rope length. On Player 1’s default controls,
+              <kbd>R</kbd> reels in and <kbd>F</kbd> pays out rope.
             </p>
             <p>
-              In <strong>FLOW.EXE</strong>, Mira diagrams the finish-line rule. Crossing the line
-              records a time only after the third checkpoint has registered in sequence. Nina opens
-              the same design document in <strong>READ.EXE</strong> when preparing her test runs.
+              Mira sketches the path check in <strong>FLOW.EXE</strong>. Drop bends when the rope
+              has a clear path from an earlier pivot. If a ledge blocks the current span, look for a
+              contact point that can see both ends. Nina opens the same <code>ROPE.PPR</code>
+              specification in <strong>READ.EXE</strong> before testing.
             </p>
           </div>
           <div class="feature-figures">
             <figure class="showcase">
-              <a href="screenshots/write.png?v=dustline">
-                <img src="screenshots/write.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="WRITE displays the Dustline design notes for the first playable build.">
+              <a href="screenshots/rope-write.png">
+                <img src="screenshots/rope-write.png" width="640" height="400" loading="lazy"
+                  alt="WRITE shows the BOMBTAG rope specification, the physics update and the ledge-removal test.">
               </a>
-              <figcaption><strong>WRITE.EXE</strong> Write down the race rules and the 486 and VGA targets in DESIGN.PPR.</figcaption>
+              <figcaption><strong>WRITE.EXE</strong> Specify how the bend changes the pivot and what the reel controls do.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/flow.png?v=dustline">
-                <img src="screenshots/flow.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="FLOW displays the finish-line decision, with branches for showing the lap time and keeping the timer running.">
+              <a href="screenshots/rope-flow.png">
+                <img src="screenshots/rope-flow.png" width="640" height="400" loading="lazy"
+                  alt="FLOW diagrams the choices to remove clear bends or look for a ledge contact.">
               </a>
-              <figcaption><strong>FLOW.EXE</strong> Trace both outcomes of crossing the finish line.</figcaption>
+              <figcaption><strong>FLOW.EXE</strong> Trace how player movement can add or remove a bend.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/read.png?v=dustline">
-                <img src="screenshots/read.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="READ displays DESIGN.PPR, including the missed-checkpoint playtest note.">
+              <a href="screenshots/rope-read.png">
+                <img src="screenshots/rope-read.png" width="640" height="400" loading="lazy"
+                  alt="READ shows the same rope specification and the T-01 ledge-removal test.">
               </a>
-              <figcaption><strong>READ.EXE</strong> Review the same specification before running the missed-checkpoint test.</figcaption>
+              <figcaption><strong>READ.EXE</strong> Review <code>ROPE.PPR</code> before running T-01.</figcaption>
             </figure>
           </div>
         </section>
 
         <section class="feature-chapter" aria-labelledby="feature-workspaces">
           <div class="feature-copy">
-            <h3 id="feature-workspaces">Tune and code the prototype</h3>
+            <h3 id="feature-workspaces">Calculate the free length and edit the C code</h3>
             <p>
-              Owen uses <strong>CMATH.EXE</strong> to narrow down two gravel coast settings.
-              Starting at 12 pixels per tick, keeping 90% or 94% of the speed per update leaves
-              about 5.17 or 7.31 pixels per tick after eight updates. He starts with 0.90 and keeps
-              0.94 as a comparison for a second pass at the same entry speed.
+              Owen uses <strong>CMATH.EXE</strong> to check one reel step. A 60-pixel rope with 16
+              pixels wrapped around a ledge has 44 pixels free. <code>GAME.C</code> uses 32 units
+              per pixel and subtracts 30 units per reel tick, leaving 43.0625 pixels free after one
+              tick in this example.
             </p>
             <p>
-              In <strong>CODE.EXE</strong>, Owen edits the lap routine. It accepts only the expected
-              checkpoint and converts the tick count to hundredths of a second when the lap
-              finishes. A separate DOS C compiler builds the game. With
-              <strong>SESSIONS.EXE</strong>, Owen can keep the design notes, calculations and source
-              in separate terminals.
+              In <strong>CODE.EXE</strong>, Owen opens <code>SOURCE/BOMBTAG/game.c</code> from the
+              GAMES repository. At line 311, <code>rope_follow()</code> checks whether a bend can
+              clear and searches for a new contact if the span is blocked. Lines 344–345 store the
+              contact and add its segment to the wrapped length. <code>rope_free_length()</code> at
+              line 400 subtracts the wrapped length, and <code>rope_constrain()</code> at line 406
+              pulls an overextended player back toward the pivot and removes outward velocity.
+            </p>
+            <p>
+              With <strong>SESSIONS.EXE</strong>, the design notes, calculation and C source can
+              stay open in separate DOS terminals. The project’s Open Watcom build script produces
+              <code>BOMBTAG.EXE</code> for the target PC.
             </p>
           </div>
           <div class="feature-figures">
             <figure class="showcase">
-              <a href="screenshots/cmath.png?v=dustline">
-                <img src="screenshots/cmath.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="CMATH shows the results of comparing two gravel coast settings over eight ticks.">
+              <a href="screenshots/rope-cmath.png">
+                <img src="screenshots/rope-cmath.png" width="640" height="400" loading="lazy"
+                  alt="CMATH shows that the free rope span falls from 44 to 43.0625 pixels after one reel tick.">
               </a>
-              <figcaption><strong>CMATH.EXE</strong> Run COAST.M to compare the car’s remaining speed before the hairpin.</figcaption>
+              <figcaption><strong>CMATH.EXE</strong> Use <code>ROPE.M</code> to check the fixed-point reel calculation.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/code.png?v=dustline">
-                <img src="screenshots/code.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="CODE displays the C routine that validates checkpoints and records the finishing time.">
+              <a href="screenshots/rope-code.png">
+                <img src="screenshots/rope-code.png" width="640" height="400" loading="lazy"
+                  alt="CODE displays the real BOMBTAG GAME.C source at line 311, where rope_follow checks for a clear path or looks for a ledge contact.">
               </a>
-              <figcaption><strong>CODE.EXE</strong> Edit LAP.C to enforce the checkpoint rule from REQ-01.</figcaption>
+              <figcaption><strong>CODE.EXE</strong> <code>GAME.C:311</code> begins the wrap and unwrap logic in <code>rope_follow()</code>.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/sessions.png?v=dustline">
-                <img src="screenshots/sessions.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="SESSIONS displays three suspended terminals and one available terminal.">
+              <a href="screenshots/rope-constraint.png">
+                <img src="screenshots/rope-constraint.png" width="640" height="400" loading="lazy"
+                  alt="CODE displays GAME.C at lines 400 and 406, where the free length and swing constraint are calculated.">
               </a>
-              <figcaption><strong>SESSIONS.EXE</strong> Keep the design notes, calculations and C source open while switching between tasks.</figcaption>
+              <figcaption><strong>CODE.EXE</strong> <code>GAME.C:400</code> computes the free span. <code>GAME.C:406</code> applies the rope constraint.</figcaption>
+            </figure>
+            <figure class="showcase">
+              <a href="screenshots/sessions.png">
+                <img src="screenshots/sessions.png" width="640" height="400" loading="lazy"
+                  alt="SESSIONS shows three suspended DOS terminals and a fourth ready to use.">
+              </a>
+              <figcaption><strong>SESSIONS.EXE</strong> Switch among the design document, calculations and source.</figcaption>
             </figure>
           </div>
         </section>
@@ -268,40 +281,46 @@
           <div class="feature-copy">
             <h3 id="feature-playtest">Run the playtest</h3>
             <p>
-              Owen keeps the working files in a dedicated build directory and uses
-              <strong>EXPLORER.EXE</strong> to check the directory against the backup. Nina records the build
-              ID with each result from the target 486. On test T-01, she skips checkpoint 2 and
-              crosses the finish line. The timer keeps running, so the build passes that check.
+              Owen uses <strong>EXPLORER.EXE</strong> to check the working files against the backup.
+              For T-01, Nina starts with the existing <code>test_rope_wrap()</code> regression in
+              <code>SOURCE/BOMBTAG/test_bombtag.c</code> at line 445. It verifies the rope gains a
+              bend during the swing, reels in, then straightens and stays attached after the ledge
+              is cut away. The host regression suite passes.
             </p>
             <p>
-              The team shares the result over IPX using <strong>CHAT.EXE</strong>. Two checks remain in
-              the queue. First, watch for missed 30 Hz simulation updates through the hairpin. Then
-              finish a clean lap, press Enter on the results screen and verify that the car, timer
-              and checkpoint count reset.
+              The team shares the result over IPX in <strong>CHAT.EXE</strong>. On the target 486,
+              the next checks are to remove the hook itself and verify release, then watch frame
+              pacing with two ropes active while rock falls.
             </p>
           </div>
           <div class="feature-figures">
             <figure class="showcase">
-              <a href="screenshots/explorer.png?v=dustline">
-                <img src="screenshots/explorer.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="EXPLORER shows the Dustline build workspace and backup folders side by side.">
+              <a href="screenshots/rope-explorer.png">
+                <img src="screenshots/rope-explorer.png" width="640" height="400" loading="lazy"
+                  alt="EXPLORER displays the BOMBTAG build workspace and backup folders side by side.">
               </a>
-              <figcaption><strong>EXPLORER.EXE</strong> Compare the working project files with the backup before the playtest.</figcaption>
+              <figcaption><strong>EXPLORER.EXE</strong> Check the working source and playtest files against the backup.</figcaption>
             </figure>
             <figure class="showcase">
-              <a href="screenshots/chat.png?v=dustline">
-                <img src="screenshots/chat.png?v=dustline" width="640" height="400" loading="lazy"
-                  alt="CHAT displays a Quarry Loop playtest exchange about a skipped checkpoint and the next retry test.">
+              <a href="screenshots/rope-chat.png">
+                <img src="screenshots/rope-chat.png" width="640" height="400" loading="lazy"
+                  alt="CHAT shows Nina reporting the passing host test over IPX and Mira scheduling the remaining 486 checks.">
               </a>
-              <figcaption><strong>CHAT.EXE</strong> Report the missed-checkpoint result and line up a clean lap and retry.</figcaption>
+              <figcaption><strong>CHAT.EXE</strong> Share the wrap test result and queue the anchor-loss and frame-pacing checks.</figcaption>
+            </figure>
+            <figure class="showcase">
+              <a href="screenshots/bombtag-0.5.1.png">
+                <img src="screenshots/bombtag-0.5.1.png" width="960" height="720" loading="lazy"
+                  alt="Two BOMBTAG players use grappling ropes beneath rock ledges in a flooded arena.">
+              </a>
+              <figcaption><a href="games/#bombtag">Play BOMBTAG</a> to try the rope in a live arena.</figcaption>
             </figure>
           </div>
         </section>
 
         <div class="feature-close">
-          <p><em>Dustline, Quarry Loop and the team are fictional. The screenshots
-            were captured in BUDOSTACK Commands using files prepared for this example. The Kanban table
-            summarizes the downloadable BOARD workspace.</em></p>
+          <p><em>The four-person team and its project records are illustrative. The screenshots
+            were captured in BUDOSTACK Commands, and CODE.EXE shows the actual BOMBTAG source.</em></p>
           <a href="#commands-download">Get the complete bundle ↑</a>
         </div>
       </article>
