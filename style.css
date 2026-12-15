@@ -40,8 +40,14 @@ h1 { margin: 0; font-size: clamp(2.1rem, 5vw, 4.65rem); line-height: 1; letter-s
 .map-toolbar { color: var(--muted); font: .73rem var(--mono); min-height: 46px; }
 .map-toolbar strong { color: var(--text); }
 .divider { display: inline-block; margin: 0 10px; height: .8em; border-left: 1px solid var(--rule); }
-.viewport { position: relative; height: clamp(350px, 44vw, 560px); background: #0c171e; border-block: 1px solid var(--rule); }
+.viewport { position: relative; height: clamp(320px, 52vw, 660px); background: #0c171e; border-block: 1px solid var(--rule); }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#wind-trails { position: absolute; inset: 0; pointer-events: none; }
+#wind-trails[hidden] { display: none; }
+.wind-toggle { position: absolute; top: 13px; left: 13px; min-height: 36px; border: 1px solid #637984; border-radius: 5px; background: #111f27ed; color: var(--text); padding: 0 10px; font: .73rem var(--mono); cursor: pointer; }
+.wind-toggle[aria-pressed="true"] strong { color: var(--accent); }
+.wind-toggle:hover:enabled { background: #28434d; }
+.wind-toggle:disabled { opacity: .7; cursor: default; }
 canvas.dragging { cursor: grabbing; }
 .map-controls { display: grid; position: absolute; top: 13px; right: 13px; gap: 4px; }
 .map-controls button { width: 36px; height: 36px; cursor: pointer; border: 1px solid #637984; color: #f0f7f5; background: #111f27ed; border-radius: 5px; font-size: 20px; line-height: 1; }
@@ -49,6 +55,7 @@ canvas.dragging { cursor: grabbing; }
 .map-credit { position: absolute; bottom: 5px; right: 6px; font: .62rem var(--mono); background: #111f27ef; color: var(--muted); padding: 3px 5px; border-radius: 2px; }
 .tooltip { position: absolute; pointer-events: none; font: .8rem var(--mono); z-index: 1; background: #10191ff5; color: var(--text); border: 1px solid #637984; border-radius: 6px; padding: 8px 10px; }
 .tooltip dl { display: grid; grid-template-columns: auto auto; gap: 4px 12px; margin: 0; }
+.tooltip dl > div:not([hidden]) { display: contents; }
 .tooltip dt { color: var(--muted); }
 .tooltip dd { margin: 0; text-align: right; white-space: nowrap; font-weight: 650; }
 .tooltip small { display: block; color: var(--muted); margin-top: 4px; }
@@ -56,7 +63,7 @@ canvas.dragging { cursor: grabbing; }
 .legend-heading, .ticks { display: flex; justify-content: space-between; align-items: center; }
 .legend-heading { margin-bottom: 6px; font-size: .79rem; }
 .legend-heading span, .ticks { color: var(--muted); font: .69rem var(--mono); }
-.scale { height: 9px; border-radius: 3px; background: linear-gradient(90deg, #173b99, #4c9bd8, #fcfbf7, #ef866a, #a31536); }
+.scale { height: 9px; border-radius: 3px; background: var(--rule); }
 .ticks { margin-top: 5px; }
 .inspection { min-width: 15rem; text-align: right; }
 .inspection output { display: block; margin-top: 5px; font: .75rem var(--mono); }
@@ -79,6 +86,6 @@ canvas.dragging { cursor: grabbing; }
   .map-footer { flex-direction: column; align-items: start; }
   .legend { width: 100%; }
   .inspection { text-align: left; min-width: 0; }
-  .viewport { height: clamp(150px, calc((100vw - 30px) / 2), 310px); }
+  .viewport { height: auto; aspect-ratio: 1.36; }
   .methodology { grid-template-columns: 1fr; gap: 8px; }
 }

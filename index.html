@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="assets/world.js"></script>
   <script defer src="data/latest.js"></script>
+  <script defer src="flow.js"></script>
   <script defer src="map.js"></script>
 </head>
 <body>
@@ -40,16 +41,22 @@
           <span id="cycle">Model run pending</span>
         </div>
         <div class="viewport" id="viewport">
-          <canvas id="map" width="1200" height="600" tabindex="0" aria-label="World temperature anomaly map" aria-describedby="map-help">An interactive map requires canvas support.</canvas>
+          <canvas id="map" width="1200" height="880" tabindex="0" aria-label="World temperature anomaly map" aria-describedby="map-help">An interactive map requires canvas support.</canvas>
+          <canvas id="wind-trails" aria-hidden="true" hidden></canvas>
+          <button type="button" class="wind-toggle" id="wind-toggle" aria-label="Wind overlay" aria-pressed="false" disabled>WIND <strong id="wind-state">OFF</strong></button>
           <div class="map-controls" aria-label="Map controls">
             <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
             <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-            <button type="button" id="reset" aria-label="Reset world view" title="Reset world view">⌂</button>
+            <button type="button" id="reset" aria-label="Reset map view" title="Reset map view">⌂</button>
           </div>
           <div class="tooltip" id="tooltip" hidden>
             <dl>
               <dt>Current temperature</dt><dd id="tip-temperature"></dd>
               <dt>Temperature anomaly</dt><dd id="tip-anomaly"></dd>
+              <div id="tip-wind" hidden>
+                <dt>Wind speed</dt><dd id="tip-wind-speed"></dd>
+                <dt>Wind toward</dt><dd id="tip-wind-direction"></dd>
+              </div>
             </dl>
             <small id="tip-location"></small>
           </div>
@@ -67,7 +74,7 @@
           </div>
         </div>
       </div>
-      <p class="map-note" id="map-help">Drag to pan. Scroll or use + and − to zoom. Use the arrow keys to pan and Enter to inspect the map center.</p>
+      <p class="map-note" id="map-help">Drag or use the arrow keys to pan across the date line. Scroll or use + and − to zoom. Zoom out to see the whole globe. Press Enter to inspect the map center.</p>
     </section>
 
     <section class="methodology" id="methodology" aria-labelledby="method-title">
@@ -75,6 +82,8 @@
       <div>
         <p>Values are model-based estimates of air temperature 2 meters above land and ocean. Positive values are warmer than the historical average. Negative values are cooler.</p>
         <p>The map uses the available GFS forecast valid closest to current UTC time. The baseline averages NOAA CFSR and CFSv2 temperatures for the same calendar date and UTC hour from 1991 through 2020.</p>
+        <p>Moving wind trails show the speed and direction of GFS winds 10 meters above the surface. Wind and temperature use the same model run and valid time.</p>
+        <p>The world map uses the Miller cylindrical projection.</p>
         <p class="sources"><a href="https://nomads.ncep.noaa.gov/">NOAA NOMADS / GFS ↗</a><a href="https://www.ncei.noaa.gov/products/weather-climate-models/climate-forecast-system">NOAA NCEI / CFS ↗</a></p>
       </div>
     </section>

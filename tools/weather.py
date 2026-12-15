@@ -1,4 +1,4 @@
-"""Publish a global NOAA GFS temperature anomaly snapshot."""
+"""Publish a global NOAA GFS temperature anomaly and surface wind snapshot."""
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -64,23 +64,26 @@ def grib_time(message, date_key, time_key):
 
 
 @contextmanager
-def temperature_record(data, valid, run=None):
+def grib_record(data):
     if data[:4] != b"GRIB" or int.from_bytes(data[8:16], "big") != len(data):
         raise ValueError("Expected one complete GRIB2 record")
     message = grib.codes_new_from_message(data)
     try:
-        if (
-            grib.codes_get(message, "typeOfLevel") != "heightAboveGround"
-            or grib.codes_get(message, "level") != 2
-            or grib.codes_get(message, "paramId") != 167
-            or grib.codes_get(message, "units") != "K"
-            or grib_time(message, "validityDate", "validityTime") != valid
-            or (run is not None and grib_time(message, "dataDate", "dataTime") != run)
-        ):
-            raise ValueError(f"Unexpected field or model timestamp for {valid}")
         yield message
     finally:
         grib.codes_release(message)
+
+
+def check_record(message, valid, level, parameter, unit, run=None):
+    if (
+        grib.codes_get(message, "typeOfLevel") != "heightAboveGround"
+        or grib.codes_get(message, "level") != level
+        or grib.codes_get(message, "paramId") != parameter
+        or grib.codes_get(message, "units") != unit
+        or grib_time(message, "validityDate", "validityTime") != valid
+        or (run is not None and grib_time(message, "dataDate", "dataTime") != run)
+    ):
+        raise ValueError(f"Unexpected field or model timestamp for {valid}")
 
 
 def coordinates(message):
@@ -88,7 +91,7 @@ def coordinates(message):
     lon = grib.codes_get_array(message, "longitudes").reshape(height, width)
     lat = grib.codes_get_array(message, "latitudes").reshape(height, width)
     if not (np.allclose(lon, lon[:1, :]) and np.allclose(lat, lat[:, :1])):
-        raise ValueError("Expected a rectilinear global temperature grid")
+        raise ValueError("Expected a rectilinear global grid")
     return lat[:, 0], lon[0]
 
 
@@ -140,8 +143,44 @@ def forecast_url(valid, run):
         "file": f"gfs.t{run:%H}z.pgrb2.0p25.f{lead:03}",
         "dir": f"/gfs.{run:%Y%m%d}/{run:%H}/atmos",
         "var_TMP": "on",
+        "var_UGRD": "on",
+        "var_VGRD": "on",
         "lev_2_m_above_ground": "on",
+        "lev_10_m_above_ground": "on",
     })
+
+
+def forecast_fields(data, valid, run):
+    fields = {}
+    offset = 0
+    while offset < len(data):
+        length = int.from_bytes(data[offset + 8:offset + 16], "big")
+        with grib_record(data[offset:offset + length]) as message:
+            parameter = grib.codes_get(message, "paramId")
+            if parameter in (165, 166, 167):
+                is_temperature = parameter == 167
+                level, unit = (2, "K") if is_temperature else (10, "m s**-1")
+                check_record(message, valid, level, parameter, unit, run)
+                if parameter in fields:
+                    raise ValueError(f"Duplicate GFS field {parameter}")
+                if not is_temperature and grib.codes_get(message, "uvRelativeToGrid") != 0:
+                    raise ValueError("GFS wind components must be earth relative")
+                lat, lon = coordinates(message)
+                lon = (lon + 180) % 360 - 180
+                order = np.argsort(lon)
+                if not (np.array_equal(lat, LAT) and np.array_equal(lon[order], LON)):
+                    raise ValueError("GFS response did not contain the global 0.25 degree grid")
+                field = grib.codes_get_values(message).reshape(HEIGHT, WIDTH)[:, order]
+                if is_temperature:
+                    checked_values(field)
+                elif not np.all(np.isfinite(field) & (np.abs(field) < 200)):
+                    raise ValueError("GFS wind grid contains missing or invalid values")
+                fields[parameter] = field
+        offset += length
+
+    if fields.keys() != {165, 166, 167}:
+        raise ValueError("GFS response must contain temperature and both wind components")
+    return fields[167], fields[165], fields[166]
 
 
 def current_forecast(now):
@@ -152,13 +191,8 @@ def current_forecast(now):
             if error.code not in {400, 404, 410}:
                 raise
             continue
-        with temperature_record(data, valid, run) as message:
-            lat, lon = coordinates(message)
-            order = np.argsort((lon + 180) % 360 - 180)
-            if not (np.array_equal(lat, LAT) and np.array_equal(((lon + 180) % 360 - 180)[order], LON)):
-                raise ValueError("GFS response did not contain the global 0.25 degree grid")
-            return valid, run, checked_values(grib.codes_get_values(message).reshape(lat.size, lon.size))[:, order]
-    raise RuntimeError("No matching hourly GFS temperature field is available")
+        return valid, run, forecast_fields(data, valid, run)
+    raise RuntimeError("No matching hourly GFS temperature and wind fields are available")
 
 
 def archive_urls(stamp):
@@ -233,7 +267,8 @@ def historical_field(target):
         if error.code not in {404, 410}:
             raise
         return mirror_field(target)
-    with temperature_record(data, target) as message:
+    with grib_record(data) as message:
+        check_record(message, target, 2, 167, "K")
         lat, lon = coordinates(message)
         field = checked_values(grib.codes_get_values(message).reshape(lat.size, lon.size))
         return interpolate(lat, lon, field)
@@ -268,20 +303,22 @@ def climatology(valid, cache_dir):
     return normal
 
 
-def publish(path, valid, run, surface, normal):
+def publish(path, valid, run, surface, normal, east, north):
     path.parent.mkdir(parents=True, exist_ok=True)
     header = {
-        "version": 2,
+        "version": 3,
         "valid": valid.isoformat(),
         "run": run.isoformat(),
         "width": WIDTH,
         "height": HEIGHT,
     }
     # Differences are numerically identical in kelvins and degrees Celsius.
-    encoded = np.rint(np.stack((surface - normal, surface - 273.15)) * 100)
-    if encoded.shape != (2, HEIGHT, WIDTH) or not np.all(np.isfinite(encoded) & (np.abs(encoded) <= 32767)):
-        raise ValueError("Temperature grid does not match the snapshot format")
+    encoded = np.rint(np.stack((surface - normal, surface - 273.15, east, north)) * 100)
+    if encoded.shape != (4, HEIGHT, WIDTH) or not np.all(np.isfinite(encoded) & (np.abs(encoded) <= 32767)):
+        raise ValueError("Weather grids do not match the snapshot format")
     encoded = encoded.astype("<i2")
+    # Row-wise differences compress smoothly varying weather fields losslessly.
+    encoded[:, :, 1:] = np.diff(encoded, axis=2)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
         temp_path = Path(temporary.name)
         try:
@@ -300,10 +337,10 @@ def main():
     parser.add_argument("--output", type=Path, default=LAYERS)
     parser.add_argument("--cache", type=Path, default=Path(".weather-cache"))
     args = parser.parse_args()
-    valid, run, surface = current_forecast(datetime.now(UTC))
+    valid, run, (surface, east, north) = current_forecast(datetime.now(UTC))
     print(f"GFS {run:%Y-%m-%d %H:%M} UTC, valid {valid:%Y-%m-%d %H:%M} UTC", flush=True)
     normal = climatology(valid, args.cache)
-    publish(args.output, valid, run, surface, normal)
+    publish(args.output, valid, run, surface, normal, east, north)
     print(f"Published {args.output}", flush=True)
 
 
