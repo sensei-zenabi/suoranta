@@ -1,0 +1,27 @@
+# BUDOSTACK · Powered by NOAA
+
+An interactive world map of 2-meter air temperature anomalies over land and oceans.
+
+## Preview
+
+Open `index.html` directly to browse the saved NOAA snapshot. To preview automatic refresh, run `python3 -m http.server 8000` from the repository root and open <http://localhost:8000/>. The dashboard identifies old snapshots by their valid time and status.
+
+## Refresh and publish
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python tools/weather.py
+```
+
+The [Pages workflow](.github/workflows/weather.yml) generates a fresh snapshot on pushes to `main`, on manual runs, and twice an hour. Set the repository's Pages source to **GitHub Actions** and configure the custom domain in the Pages settings. A failed data build leaves the last successful deployment available. Open dashboards check for a new snapshot every minute.
+
+## Data and method
+
+- [NOAA NOMADS](https://nomads.ncep.noaa.gov/) provides the GFS global 0.25° hourly product. The publisher selects the available valid time closest to the UTC clock, preferring the earlier time on a tie and the latest initialization for that valid time.
+- The [NOAA NCEI CFS archives](https://www.ncei.noaa.gov/products/weather-climate-models/climate-forecast-system) provide CFSR through March 2011 and CFSv2 operational analysis beginning April 2011. The [NCAR GDEX CFSR](https://gdex.ucar.edu/datasets/d093001/) and [CFSv2](https://gdex.ucar.edu/datasets/d094001/) archives supply historical fields when a source file or inventory is absent at NCEI.
+- The baseline averages hourly 2-meter temperatures over 1991–2020 for the same calendar date and UTC hour. At six-hourly cycles, the NCEI archive supplies analyses. At intervening hours it supplies the associated short forecasts. February 29 uses the eight leap years in the baseline. Each field is bilinearly interpolated from its native Gaussian grid to the GFS grid with periodic longitude. At the poles it uses the nearest latitude row. GFS temperature minus this baseline gives the anomaly in °C.
+- The snapshot script wraps a base64-encoded gzip payload containing a JSON header, a newline, and two grids of little-endian 16-bit integers in hundredths of a degree Celsius. The anomaly grid comes first, followed by the GFS temperature grid. Rows run from 90°N to 90°S and columns from 180°W eastward at 0.25° intervals. The color scale saturates at ±10 °C and inspection shows the absolute GFS temperature and its anomaly.
+- The geographic outlines use public-domain [Natural Earth 1:110m data](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/).
+
+The publisher caches each completed climatology by month, day, and UTC hour under `.weather-cache/` by default. Supply `--cache` to choose another directory or `--output` to publish to another location.

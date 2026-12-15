@@ -1,0 +1,311 @@
+"""Publish a global NOAA GFS temperature anomaly snapshot."""
+import argparse
+import base64
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+import gzip
+from http.client import IncompleteRead
+import json
+from pathlib import Path
+import re
+import tempfile
+from threading import Lock
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+import eccodes as grib
+import numpy as np
+from netCDF4 import Dataset, num2date
+
+UTC = timezone.utc
+NCEI = "https://www.ncei.noaa.gov/oa"
+NOMADS = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
+HOUR = timedelta(hours=1)
+WIDTH, HEIGHT = 1440, 721
+LON = np.linspace(-180, 180, WIDTH, endpoint=False)
+LAT = np.linspace(90, -90, HEIGHT)
+LAYERS = Path("data/latest.js")
+NETCDF_LOCK = Lock()
+
+
+def fetch(url, byte_range=None):
+    headers = {"User-Agent": "BUDOSTACK-weather/1.0"}
+    if byte_range:
+        headers["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
+    for attempt in range(3):
+        try:
+            with urlopen(Request(url, headers=headers), timeout=30) as response:
+                if byte_range and (
+                    response.status != 206
+                    or not response.headers.get("Content-Range", "").startswith(
+                        f"bytes {byte_range[0]}-{byte_range[1]}/"
+                    )
+                ):
+                    raise ValueError(f"Unexpected response to range request for {url}")
+                data = response.read()
+                if byte_range and len(data) != byte_range[1] - byte_range[0] + 1:
+                    raise ValueError(f"Incomplete range response for {url}")
+                return data
+        except HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 2:
+                raise
+        except (URLError, TimeoutError, IncompleteRead):
+            if attempt == 2:
+                raise
+        time.sleep(2 ** attempt)
+
+
+def grib_time(message, date_key, time_key):
+    stamp = f"{grib.codes_get(message, date_key):08d}{grib.codes_get(message, time_key):04d}"
+    return datetime.strptime(stamp, "%Y%m%d%H%M").replace(tzinfo=UTC)
+
+
+@contextmanager
+def temperature_record(data, valid, run=None):
+    if data[:4] != b"GRIB" or int.from_bytes(data[8:16], "big") != len(data):
+        raise ValueError("Expected one complete GRIB2 record")
+    message = grib.codes_new_from_message(data)
+    try:
+        if (
+            grib.codes_get(message, "typeOfLevel") != "heightAboveGround"
+            or grib.codes_get(message, "level") != 2
+            or grib.codes_get(message, "paramId") != 167
+            or grib.codes_get(message, "units") != "K"
+            or grib_time(message, "validityDate", "validityTime") != valid
+            or (run is not None and grib_time(message, "dataDate", "dataTime") != run)
+        ):
+            raise ValueError(f"Unexpected field or model timestamp for {valid}")
+        yield message
+    finally:
+        grib.codes_release(message)
+
+
+def coordinates(message):
+    width, height = (grib.codes_get(message, key) for key in ("Ni", "Nj"))
+    lon = grib.codes_get_array(message, "longitudes").reshape(height, width)
+    lat = grib.codes_get_array(message, "latitudes").reshape(height, width)
+    if not (np.allclose(lon, lon[:1, :]) and np.allclose(lat, lat[:, :1])):
+        raise ValueError("Expected a rectilinear global temperature grid")
+    return lat[:, 0], lon[0]
+
+
+def checked_values(temperatures):
+    if not np.all(np.isfinite(temperatures) & (temperatures > 100) & (temperatures < 400)):
+        raise ValueError("Temperature grid contains missing or invalid values")
+    return temperatures
+
+
+def interpolate(lat, lon, temperatures):
+    """Bilinear interpolation with periodic longitude and nearest poleward row."""
+    lat_order = np.argsort(lat)
+    lon = lon % 360
+    lon_order = np.argsort(lon)
+    lat, lon = lat[lat_order], lon[lon_order]
+    temperatures = temperatures[np.ix_(lat_order, lon_order)]
+    gaps = np.diff(np.r_[lon, lon[0] + 360])
+    if lat[0] > -89 or lat[-1] < 89 or gaps.min() <= 0 or gaps.max() > 2:
+        raise ValueError("Historical temperature grid does not cover the globe")
+    dst_lon = (LON - lon[0]) % 360 + lon[0]
+    east = np.searchsorted(lon, dst_lon, side="right")
+    west = east - 1
+    fraction = (dst_lon - lon[west]) / (np.r_[lon, lon[0] + 360][east] - lon[west])
+    rows = temperatures[:, west] * (1 - fraction) + temperatures[:, east % lon.size] * fraction
+    dst_lat = np.clip(LAT, lat[0], lat[-1])
+    north = np.searchsorted(lat, dst_lat, side="right").clip(1, lat.size - 1)
+    south = north - 1
+    fraction = ((dst_lat - lat[south]) / (lat[north] - lat[south]))[:, None]
+    return rows[south] * (1 - fraction) + rows[north] * fraction
+
+
+def forecast_candidates(now):
+    current = now.replace(minute=0, second=0, microsecond=0)
+    hours = sorted(
+        (current + step * HOUR for step in range(-6, 8)),
+        key=lambda valid: (abs(valid - now), valid),
+    )
+    for valid in hours:
+        run = valid.replace(hour=valid.hour // 6 * 6)
+        for _ in range(5):
+            if run <= now:
+                yield valid, run
+            run -= 6 * HOUR
+
+
+def forecast_url(valid, run):
+    lead = (valid - run) // HOUR
+    return NOMADS + "?" + urlencode({
+        "file": f"gfs.t{run:%H}z.pgrb2.0p25.f{lead:03}",
+        "dir": f"/gfs.{run:%Y%m%d}/{run:%H}/atmos",
+        "var_TMP": "on",
+        "lev_2_m_above_ground": "on",
+    })
+
+
+def current_forecast(now):
+    for valid, run in forecast_candidates(now):
+        try:
+            data = fetch(forecast_url(valid, run))
+        except HTTPError as error:
+            if error.code not in {400, 404, 410}:
+                raise
+            continue
+        with temperature_record(data, valid, run) as message:
+            lat, lon = coordinates(message)
+            order = np.argsort((lon + 180) % 360 - 180)
+            if not (np.array_equal(lat, LAT) and np.array_equal(((lon + 180) % 360 - 180)[order], LON)):
+                raise ValueError("GFS response did not contain the global 0.25 degree grid")
+            return valid, run, checked_values(grib.codes_get_values(message).reshape(lat.size, lon.size))[:, order]
+    raise RuntimeError("No matching hourly GFS temperature field is available")
+
+
+def archive_urls(stamp):
+    month = stamp.strftime("%Y%m")
+    if month <= "201103":
+        base = f"{NCEI}/prod-cfs-reanalysis/time-series/{month}/tmp2m.gdas.{month}.grb2"
+        return base, base + ".inv"
+    base = f"{NCEI}/prod-cfs-operational-analysis/time-series/{stamp.year}/{month}/tmp2m.gdas.{month}"
+    return base + ".grib2", base + ".inv"
+
+
+def select_range(inventory, target):
+    lines = [line.split(":") for line in inventory.decode().splitlines() if line.strip()]
+    offsets = []
+    for record, following in zip(lines, lines[1:]):
+        if record[3:5] != ["TMP", "2 m above ground"]:
+            continue
+        match = re.fullmatch(r"([1-6]) hour fcst", record[5])
+        if record[5] != "anl" and not match:
+            continue
+        lead = int(match[1]) if match else 0
+        # Analysis is preferred over a repeat of the same valid hour at lead 6.
+        if lead == 6:
+            continue
+        run = datetime.strptime(record[2].removeprefix("d="), "%Y%m%d%H").replace(tzinfo=UTC)
+        if run + lead * HOUR == target:
+            offsets.append((int(record[1]), int(following[1]) - 1))
+    if len(offsets) != 1:
+        raise ValueError(f"Expected one historical analysis or short forecast at {target}")
+    return offsets[0]
+
+
+def mirror_field(target):
+    month = target.strftime("%Y%m")
+    if month <= "201103":
+        dataset, prefix = "d093001", "tmp2m.gdas"
+    else:
+        dataset, prefix = "d094001", "tmp2m.cdas1"
+    var = "Temperature_height_above_ground"
+    path = f"/thredds/ncss/grid/files/g/{dataset}/{target.year}/{prefix}.{month}.grb2"
+    query = "?" + urlencode({
+        "var": var,
+        "time": target.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "accept": "netcdf3",
+    })
+    try:
+        data = fetch("https://tds.gdex.ucar.edu" + path + query)
+    except (URLError, TimeoutError, IncompleteRead):
+        data = fetch("https://thredds.rda.ucar.edu" + path + query)
+    # The NetCDF C library is not thread-safe.
+    with NETCDF_LOCK, Dataset("temperature.nc", memory=data) as file:
+        field = file[var]
+        time_axis = file["time"]
+        stamp, = num2date(time_axis[:], time_axis.units)
+        if (
+            str(stamp) != target.strftime("%Y-%m-%d %H:%M:%S")
+            or file["height_above_ground"][:].tolist() != [2.0]
+            or field.units != "K"
+        ):
+            raise ValueError(f"Unexpected historical archive subset for {target}")
+        lat, lon = (file[name][:].filled(np.nan) for name in ("latitude", "longitude"))
+        temperatures = checked_values(field[0, 0].filled(np.nan))
+    return interpolate(lat, lon, temperatures)
+
+
+def historical_field(target):
+    url, inventory_url = archive_urls(target)
+    try:
+        byte_range = select_range(fetch(inventory_url), target)
+        data = fetch(url, byte_range)
+    except HTTPError as error:
+        if error.code not in {404, 410}:
+            raise
+        return mirror_field(target)
+    with temperature_record(data, target) as message:
+        lat, lon = coordinates(message)
+        field = checked_values(grib.codes_get_values(message).reshape(lat.size, lon.size))
+        return interpolate(lat, lon, field)
+
+
+def climatology(valid, cache_dir):
+    key = valid.strftime("%m%d%H")
+    cache_path = cache_dir / f"cfs-1991-2020-v1-{key}.npy"
+    if cache_path.exists():
+        return np.load(cache_path, allow_pickle=False)
+    targets = []
+    for year in range(1991, 2021):
+        try:
+            targets.append(valid.replace(year=year))
+        except ValueError:
+            # February 29 uses the eight leap days within the baseline period.
+            continue
+    total = np.zeros((HEIGHT, WIDTH))
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        for field in pool.map(historical_field, targets):
+            total += field
+    normal = total / len(targets)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=cache_dir, delete=False) as temporary:
+        temp_path = Path(temporary.name)
+        try:
+            np.save(temporary, normal, allow_pickle=False)
+            temporary.close()
+            temp_path.replace(cache_path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+    return normal
+
+
+def publish(path, valid, run, surface, normal):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = {
+        "version": 2,
+        "valid": valid.isoformat(),
+        "run": run.isoformat(),
+        "width": WIDTH,
+        "height": HEIGHT,
+    }
+    # Differences are numerically identical in kelvins and degrees Celsius.
+    encoded = np.rint(np.stack((surface - normal, surface - 273.15)) * 100)
+    if encoded.shape != (2, HEIGHT, WIDTH) or not np.all(np.isfinite(encoded) & (np.abs(encoded) <= 32767)):
+        raise ValueError("Temperature grid does not match the snapshot format")
+    encoded = encoded.astype("<i2")
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+        temp_path = Path(temporary.name)
+        try:
+            payload = json.dumps(header).encode() + b"\n" + encoded.tobytes()
+            compressed = gzip.compress(payload, mtime=0)
+            temporary.write(b"globalThis.budostackSnapshot = '" + base64.b64encode(compressed) + b"';\n")
+            temporary.close()
+            temp_path.chmod(0o644)
+            temp_path.replace(path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=LAYERS)
+    parser.add_argument("--cache", type=Path, default=Path(".weather-cache"))
+    args = parser.parse_args()
+    valid, run, surface = current_forecast(datetime.now(UTC))
+    print(f"GFS {run:%Y-%m-%d %H:%M} UTC, valid {valid:%Y-%m-%d %H:%M} UTC", flush=True)
+    normal = climatology(valid, args.cache)
+    publish(args.output, valid, run, surface, normal)
+    print(f"Published {args.output}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
