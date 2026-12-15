@@ -37,7 +37,7 @@ jobs:
       - name: Assemble website and fetch current NOAA data
         run: |
           mkdir -p _site/assets
-          cp index.html style.css map.js CNAME _site/
+          cp index.html style.css map.js flow.js CNAME _site/
           cp assets/world.js _site/assets/
           python tools/weather.py --output _site/data/latest.js
       - uses: actions/upload-pages-artifact@v3
