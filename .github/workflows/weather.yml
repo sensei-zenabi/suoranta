@@ -31,12 +31,39 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt
+      - name: Determine RTOFS cache dates
+        id: rtofs-dates
+        run: |
+          echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          echo "yesterday=$(date -u -d yesterday +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore recent RTOFS current grids
+        id: rtofs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .weather-cache/rtofs-quarter-degree-v1-*.npy
+          key: rtofs-v1-${{ steps.rtofs-dates.outputs.today }}
+          restore-keys: rtofs-v1-${{ steps.rtofs-dates.outputs.yesterday }}
       - name: Assemble website and fetch current NOAA data
+        id: snapshots
+        env:
+          RTOFS_DATE: ${{ steps.rtofs-dates.outputs.today }}
         run: |
           mkdir -p _site/assets
           cp index.html style.css map.js flow.js CNAME _site/
-          cp assets/world.js _site/assets/
+          cp assets/world.js assets/ocean-world.js _site/assets/
           python tools/weather.py --output _site/data/latest.js
+          python tools/ocean.py --output _site/data/ocean.js
+          if [[ -f ".weather-cache/rtofs-quarter-degree-v1-$RTOFS_DATE.npy" ]]; then
+            find .weather-cache -maxdepth 1 -type f -name 'rtofs-quarter-degree-v1-*.npy' \
+              ! -name "rtofs-quarter-degree-v1-$RTOFS_DATE.npy" -delete
+            echo "current-grid=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save today's RTOFS current grid
+        if: steps.rtofs-cache.outputs.cache-hit != 'true' && steps.snapshots.outputs.current-grid == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .weather-cache/rtofs-quarter-degree-v1-*.npy
+          key: ${{ steps.rtofs-cache.outputs.cache-primary-key }}
       - name: Name this build artifact
         id: artifact
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"

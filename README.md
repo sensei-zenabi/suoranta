@@ -1,10 +1,17 @@
 # BUDOSTACK · Powered by NOAA
 
-An interactive world map of 2-meter air temperature anomalies and animated 10-meter winds over land and oceans.
+An interactive world map of 2-meter air temperature anomalies and animated 10-meter winds, with an Ocean mode for sea surface temperature anomalies and surface currents.
 
 ## Preview
 
 Open `index.html` directly to browse the saved NOAA snapshot. To preview automatic refresh, run `python3 -m http.server 8000` from the repository root and open <http://localhost:8000/>. The dashboard identifies old snapshots by their valid time and status.
+
+## Ocean preview
+
+After installing the Python requirements below, run `.venv/bin/python tools/ocean.py` from the repository root and select **Ocean** in the map toolbar. The command writes the local `data/ocean.js` snapshot. Run it again to fetch newer data. The dashboard checks for a newer snapshot while Ocean mode is selected.
+
+- [NOAA NCEI OISST v2.1](https://www.ncei.noaa.gov/products/optimum-interpolation-sst) provides the latest daily sea surface temperature analysis, including preliminary data when available. The map subtracts the matching daily [NOAA PSL 1991–2020 SST normal](https://psl.noaa.gov/data/gridded/data.noaa.oisst.v2.highres.html) and saturates its color scale at ±5 °C. For February 29 it averages the February 28 and March 1 normals.
+- [NOAA NOMADS RTOFS](https://www.nco.ncep.noaa.gov/pmb/products/rtofs/) provides the latest available 00 UTC zero-hour forecast of eastward and northward surface velocity. The generator averages native wet cells into quarter-degree cells and caches the result under `.weather-cache/` by valid date. The map displays the SST and current valid times independently and leaves cells without SST anomalies unshaded.
 
 ## Refresh and publish
 
@@ -12,9 +19,10 @@ Open `index.html` directly to browse the saved NOAA snapshot. To preview automat
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python tools/weather.py
+.venv/bin/python tools/ocean.py
 ```
 
-The [Pages workflow](.github/workflows/weather.yml) generates a fresh snapshot on pushes to `main`, on manual runs, and twice an hour. Set the repository's Pages source to **GitHub Actions** and configure the custom domain in the Pages settings. A failed data build leaves the last successful deployment available. Open dashboards check for a new snapshot every minute.
+The [Pages workflow](.github/workflows/weather.yml) generates Atmosphere and Ocean snapshots on pushes to `main`, on manual runs, and twice an hour. It reuses the processed RTOFS grid by model date. Set the repository's Pages source to **GitHub Actions** and configure the custom domain in the Pages settings. A failed data build leaves the last successful deployment available. Open dashboards check for a new snapshot every minute.
 
 ## Data and method
 
@@ -24,6 +32,6 @@ The [Pages workflow](.github/workflows/weather.yml) generates a fresh snapshot o
 - The snapshot script wraps a base64-encoded gzip payload containing a JSON header, a newline, and four grids of little-endian 16-bit integers. The anomaly and GFS temperature grids are in hundredths of a degree Celsius, followed by eastward and northward wind components in hundredths of a meter per second. Each row stores its first value followed by differences from the previous column. Rows run from 90°N to 90°S and columns from 180°W eastward at 0.25° intervals. The color scale saturates at ±10 °C and inspection shows the absolute GFS temperature and its anomaly.
 - Wind speed and direction come from bilinearly interpolated vectors. Wind trails fade at the tail and move faster in stronger winds. Particles follow the interpolated field with fixed-step midpoint RK2 and maintain consistent screen density through zoom and pan. The WebGL renderer in `flow.js` accepts a projected velocity sampler, so it can also draw ocean currents from a suitable data source. Animation uses WebGL and starts off when the browser requests reduced motion.
 - The world map uses the [Miller cylindrical projection](https://proj.org/en/stable/operations/projections/mill.html). Its latitude transform applies to both the geographic outlines and the anomaly grid.
-- The geographic outlines use public-domain [Natural Earth 1:110m data](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/).
+- Atmosphere outlines use public-domain [Natural Earth 1:110m country boundaries](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/). Ocean mode loads the [Natural Earth 1:50m country polygons](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/) with boundary lakes removed (v5.1.1) for the land fill and borders. The fill covers both ocean layers along the coastline.
 
 The publisher caches each completed climatology by month, day, and UTC hour under `.weather-cache/` by default. Supply `--cache` to choose another directory or `--output` to publish to another location.

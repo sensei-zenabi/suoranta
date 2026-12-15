@@ -23,6 +23,7 @@ from netCDF4 import Dataset, num2date
 UTC = timezone.utc
 NCEI = "https://www.ncei.noaa.gov/oa"
 NOMADS = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
+NOMADS_FETCH_DELAY = 10
 HOUR = timedelta(hours=1)
 WIDTH, HEIGHT = 1440, 721
 LON = np.linspace(-180, 180, WIDTH, endpoint=False)
@@ -31,7 +32,7 @@ LAYERS = Path("data/latest.js")
 NETCDF_LOCK = Lock()
 
 
-def fetch(url, byte_range=None):
+def fetch(url, byte_range=None, *, retry_delay=0):
     headers = {"User-Agent": "BUDOSTACK-weather/1.0"}
     if byte_range:
         headers["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
@@ -55,7 +56,7 @@ def fetch(url, byte_range=None):
         except (URLError, TimeoutError, IncompleteRead):
             if attempt == 2:
                 raise
-        time.sleep(2 ** attempt)
+        time.sleep(max(retry_delay, 2 ** attempt))
 
 
 def grib_time(message, date_key, time_key):
@@ -184,9 +185,11 @@ def forecast_fields(data, valid, run):
 
 
 def current_forecast(now):
-    for valid, run in forecast_candidates(now):
+    for attempt, (valid, run) in enumerate(forecast_candidates(now)):
+        if attempt:
+            time.sleep(NOMADS_FETCH_DELAY)
         try:
-            data = fetch(forecast_url(valid, run))
+            data = fetch(forecast_url(valid, run), retry_delay=NOMADS_FETCH_DELAY)
         except HTTPError as error:
             if error.code not in {400, 404, 410}:
                 raise

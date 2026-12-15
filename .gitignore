@@ -2,3 +2,4 @@
 .weather-cache/
 __pycache__/
 _site/
+data/ocean.js

@@ -3,7 +3,7 @@
   // Interpolation keeps drawing smooth at 60 FPS while RK2 advances at 30 Hz.
   const timeStep = 1 / 30;
   const historySize = 7;
-  const historyStep = 4 * timeStep;
+  const defaultTrailStyle = { historyTicks: 4, opacity: 0.68 };
   const verticesPerTrail = 2 * (historySize + 1) + 2;
   const valuesPerVertex = 4;
   const vertexSource = `
@@ -39,7 +39,9 @@
 
   // The field writes projected velocity into the supplied object and returns false at
   // missing points. The caller supplies wrapping, projection, and the source of the field.
-  globalThis.createFlowOverlay = function createFlowOverlay(canvas, { sample, getCamera, speedScale = 1.55 }) {
+  globalThis.createFlowOverlay = function createFlowOverlay(canvas, {
+    sample, getCamera, getSpacingScale = () => 1, getTrailStyle = () => undefined, speedScale = 1.55,
+  }) {
     const gl = canvas.getContext('webgl', { alpha: true, antialias: false });
     if (!gl) return null;
 
@@ -56,6 +58,7 @@
     let frame;
     let enabled = false;
     let fieldChanged = false;
+    let historyStep = defaultTrailStyle.historyTicks * timeStep;
     const velocity = { x: 0, y: 0 };
     const position = { x: 0, y: 0 };
 
@@ -160,13 +163,14 @@
     }
 
     function currentArea(camera) {
+      const trailSpacing = spacing * Math.max(1, getSpacingScale());
       const top = Math.max(0, -camera.top * camera.factor);
       const bottom = Math.min(height, ((camera.bottom ?? Infinity) - camera.top) * camera.factor);
       const visibleHeight = Math.max(0, bottom - top);
       return {
         top, height: visibleHeight,
-        columns: Math.max(1, Math.round(width / spacing)),
-        rows: visibleHeight > 0 ? Math.max(1, Math.round(visibleHeight / spacing)) : 0,
+        columns: Math.max(1, Math.round(width / trailSpacing)),
+        rows: visibleHeight > 0 ? Math.max(1, Math.round(visibleHeight / trailSpacing)) : 0,
       };
     }
 
@@ -312,8 +316,8 @@
       vertex(x - sideX, y - sideY, opacity, -1);
     }
 
-    function addTrail(particle, { left, top, factor }, fraction) {
-      const opacity = 0.68 * Math.max(0, Math.min(1, particle.age * 2.2, (particle.life - particle.age) * 1.3,
+    function addTrail(particle, { left, top, factor }, fraction, peakOpacity) {
+      const opacity = peakOpacity * Math.max(0, Math.min(1, particle.age * 2.2, (particle.life - particle.age) * 1.3,
         1 - particle.invalid / 0.4));
       if (!opacity) return;
       const { trail, cursor } = particle;
@@ -370,6 +374,9 @@
       used = 0;
       if (vertices) {
         const camera = getCamera();
+        const trailStyle = getTrailStyle() ?? defaultTrailStyle;
+        // Show a longer trail by spacing out its history samples. Keep the RK2 step fixed.
+        historyStep = trailStyle.historyTicks * timeStep;
         updateLayout(camera, time);
         if (fieldChanged) {
           for (const particle of particles) primeTrail(particle, camera.factor);
@@ -382,7 +389,7 @@
         }
         renewParticles(camera, delta);
         const fraction = accumulated / timeStep;
-        for (const particle of particles) addTrail(particle, camera, fraction);
+        for (const particle of particles) addTrail(particle, camera, fraction, trailStyle.opacity);
         gl.clear(gl.COLOR_BUFFER_BIT);
         if (used) {
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices.subarray(0, used));
