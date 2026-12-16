@@ -1,0 +1,44 @@
+name: Prepare climatology
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 */6 * * *'
+  push:
+    branches: [main]
+    paths: ['tools/**', 'requirements.txt', '.github/workflows/climatology.yml']
+
+permissions: {}
+concurrency:
+  group: maps-climatology
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python tools/test_pipeline.py > /tmp/test-output
+      - uses: actions/cache/restore@v4
+        with:
+          path: .weather-cache
+          key: prepare-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: prepare-v2-
+      - run: timeout 48m python -u tools/pipeline.py prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/cache/save@v4
+        if: always() && !cancelled()
+        with:
+          path: .weather-cache
+          key: prepare-v2-${{ github.run_id }}-${{ github.run_attempt }}

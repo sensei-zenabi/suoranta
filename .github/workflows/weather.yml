@@ -1,14 +1,11 @@
-name: Publish NOAA temperature anomalies
-
+name: Deploy maps
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '47 * * * *'
   workflow_dispatch:
+  workflow_call:
 
 permissions: {}
-
 concurrency:
   group: weather-pages
   cancel-in-progress: false
@@ -17,7 +14,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -29,93 +26,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: pip
-      - run: python -m pip install -r requirements.txt
-      - name: Determine RTOFS cache dates
-        id: rtofs-dates
-        run: |
-          echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-          echo "yesterday=$(date -u -d yesterday +%F)" >> "$GITHUB_OUTPUT"
-      - name: Restore recent RTOFS current grids
-        id: rtofs-cache
-        uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v4
         with:
-          path: .weather-cache/rtofs-quarter-degree-v1-*.npy
-          key: rtofs-v1-${{ steps.rtofs-dates.outputs.today }}
-          restore-keys: rtofs-v1-${{ steps.rtofs-dates.outputs.yesterday }}
-      - name: Assemble website and fetch current NOAA data
+          path: data/latest.js
+          key: map-v2-latest-${{ github.run_id }}-${{ github.run_attempt }}-read
+          restore-keys: map-v2-latest-
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/ocean.js
+          key: map-v2-ocean-${{ github.run_id }}-${{ github.run_attempt }}-read
+          restore-keys: map-v2-ocean-
+      - name: Assemble website with newest valid snapshots
         run: |
-          mkdir -p _site/assets
+          mkdir -p _site/assets _site/data
           cp index.html style.css map.js flow.js CNAME _site/
           cp assets/world.js assets/ocean-world.js _site/assets/
-          mkdir -p _site/data
-      - name: Restore last successful snapshots
-        uses: actions/cache/restore@v4
-        with:
-          path: _site/data
-          key: snapshots-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: snapshots-v1-
-      - name: Refresh atmosphere and daily ocean independently
-        id: refresh
-        run: |
-          updated=false
-          refresh() {
-            local script="$1" file="_site/data/$2" limit="$3"
-            if timeout "$limit" python "tools/$script.py" --output "$file.new" && [[ -s "$file.new" ]]; then
-              mv "$file.new" "$file"
-              updated=true
-            else
-              rm -f "$file.new"
-              echo "::warning::$script update failed. Keeping previous snapshot if available."
-            fi
-          }
-          refresh weather latest.js 240s
-          ocean_current() {
-            python - <<'PY'
-          import base64, gzip, json
-          from datetime import UTC, datetime, timedelta
-          from pathlib import Path
-          encoded = Path("_site/data/ocean.js").read_bytes().split(b"'")[1]
-          header = json.loads(gzip.decompress(base64.b64decode(encoded)).split(b"\n", 1)[0])
-          today = datetime.now(UTC).date()
-          sst = header["valid"][:10]
-          currents = header["currentValid"][:10]
-          print(f"Cached SST {sst}, currents {currents}")
-          raise SystemExit(0 if sst >= str(today - timedelta(days=1)) and currents >= str(today) else 1)
-          PY
-          }
-          if [[ "$GITHUB_EVENT_NAME" != schedule || ! -s _site/data/ocean.js ]] || ! ocean_current; then
-            refresh ocean ocean.js 360s
-          fi
-          for file in latest.js ocean.js; do
-            if [[ ! -s "_site/data/$file" ]]; then
-              echo "::error::Missing $file and no cached copy. Keeping current deployment."
-              exit 1
-            fi
-          done
-          echo "updated=$updated" >> "$GITHUB_OUTPUT"
-      - name: Cache snapshots for the next build
-        if: steps.refresh.outputs.updated == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: _site/data
-          key: snapshots-v1-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Check for a new current grid
-        id: grid
-        env:
-          RTOFS_DATE: ${{ steps.rtofs-dates.outputs.today }}
-        run: |
-          if [[ -f ".weather-cache/rtofs-quarter-degree-v1-$RTOFS_DATE.npy" ]]; then
-            find .weather-cache -maxdepth 1 -type f -name 'rtofs-quarter-degree-v1-*.npy' \
-              ! -name "rtofs-quarter-degree-v1-$RTOFS_DATE.npy" -delete
-            echo "current-grid=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Save today's RTOFS current grid
-        if: steps.rtofs-cache.outputs.cache-hit != 'true' && steps.grid.outputs.current-grid == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: .weather-cache/rtofs-quarter-degree-v1-*.npy
-          key: ${{ steps.rtofs-cache.outputs.cache-primary-key }}
+          python tools/snapshots.py assemble
       - name: Name this build artifact
         id: artifact
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"

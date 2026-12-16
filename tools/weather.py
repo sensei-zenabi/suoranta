@@ -1,7 +1,7 @@
 """Publish a global NOAA GFS temperature anomaly and surface wind snapshot."""
 import argparse
 import base64
-from concurrent.futures import ThreadPoolExecutor
+from email.utils import parsedate_to_datetime
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import gzip
@@ -37,6 +37,7 @@ def fetch(url, byte_range=None, *, retry_delay=0):
     if byte_range:
         headers["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
     for attempt in range(3):
+        delay = 0
         try:
             with urlopen(Request(url, headers=headers), timeout=30) as response:
                 if byte_range and (
@@ -51,12 +52,24 @@ def fetch(url, byte_range=None, *, retry_delay=0):
                     raise ValueError(f"Incomplete range response for {url}")
                 return data
         except HTTPError as error:
+            if error.code in {404, 410, 429}:
+                print(f"{error.code} {url}", flush=True)
             if error.code not in {429, 500, 502, 503, 504} or attempt == 2:
                 raise
+            retry = (error.headers or {}).get("Retry-After")
+            if retry:
+                try:
+                    delay = int(retry) if retry.isdigit() else (
+                        parsedate_to_datetime(retry) - datetime.now(UTC)
+                    ).total_seconds()
+                except (TypeError, ValueError, OverflowError):
+                    pass
+            if error.code == 429:
+                delay = max(delay, 15 * 2 ** attempt)
         except (URLError, TimeoutError, IncompleteRead):
             if attempt == 2:
                 raise
-        time.sleep(max(retry_delay, 2 ** attempt))
+        time.sleep(max(delay, retry_delay, 2 ** attempt))
 
 
 def grib_time(message, date_key, time_key):
@@ -243,7 +256,9 @@ def mirror_field(target):
     })
     try:
         data = fetch("https://tds.gdex.ucar.edu" + path + query)
-    except (URLError, TimeoutError, IncompleteRead):
+    except (URLError, TimeoutError, IncompleteRead) as error:
+        if isinstance(error, HTTPError) and error.code == 429:
+            raise
         data = fetch("https://thredds.rda.ucar.edu" + path + query)
     # The NetCDF C library is not thread-safe.
     with NETCDF_LOCK, Dataset("temperature.nc", memory=data) as file:
@@ -261,10 +276,19 @@ def mirror_field(target):
     return interpolate(lat, lon, temperatures)
 
 
-def historical_field(target):
+def historical_field(target, cache=None):
     url, inventory_url = archive_urls(target)
     try:
-        byte_range = select_range(fetch(inventory_url), target)
+        inventory = cache / f"{target:%Y%m}.inv" if cache else None
+        if inventory and inventory.exists():
+            index = inventory.read_bytes()
+        else:
+            index = fetch(inventory_url)
+            if inventory and index.startswith(b"1:0:"):
+                tmp = inventory.with_suffix(".tmp")
+                tmp.write_bytes(index)
+                tmp.replace(inventory)
+        byte_range = select_range(index, target)
         data = fetch(url, byte_range)
     except HTTPError as error:
         if error.code not in {404, 410}:
@@ -277,33 +301,49 @@ def historical_field(target):
         return interpolate(lat, lon, field)
 
 
+def save_grid(path, grid):
+  path.parent.mkdir(parents=True, exist_ok=True)
+  tmp = path.with_suffix(".tmp")
+  with tmp.open("wb") as stream:
+    np.save(stream, grid, allow_pickle=False)
+  tmp.replace(path)
+
+
+def load_grid(path):
+  data = np.load(path, allow_pickle=False)
+  if data.shape != (HEIGHT, WIDTH):
+    raise ValueError(f"Bad grid size in {path}")
+  return checked_values(data)
+
+
 def climatology(valid, cache_dir):
-    key = valid.strftime("%m%d%H")
-    cache_path = cache_dir / f"cfs-1991-2020-v1-{key}.npy"
-    if cache_path.exists():
-        return np.load(cache_path, allow_pickle=False)
-    targets = []
-    for year in range(1991, 2021):
-        try:
-            targets.append(valid.replace(year=year))
-        except ValueError:
-            # February 29 uses the eight leap days within the baseline period.
-            continue
-    total = np.zeros((HEIGHT, WIDTH))
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        for field in pool.map(historical_field, targets):
-            total += field
-    normal = total / len(targets)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=cache_dir, delete=False) as temporary:
-        temp_path = Path(temporary.name)
-        try:
-            np.save(temporary, normal, allow_pickle=False)
-            temporary.close()
-            temp_path.replace(cache_path)
-        finally:
-            temp_path.unlink(missing_ok=True)
-    return normal
+  key = valid.strftime("%m%d%H")
+  path = cache_dir / f"cfs-1991-2020-v1-{key}.npy"
+  if path.exists():
+    return load_grid(path)
+  partial = cache_dir / key
+  partial.mkdir(parents=True, exist_ok=True)
+  total = np.zeros((HEIGHT, WIDTH))
+  count = 0
+  for year in range(1991, 2021):
+    try:
+      target = valid.replace(year=year)
+    except ValueError:
+      continue  # February 29
+    field = partial / f"{year}.npy"
+    if not field.exists():
+      time.sleep(1)
+      save_grid(field, checked_values(historical_field(target, cache_dir)))
+    total += load_grid(field)
+    count += 1
+  normal = total / count
+  save_grid(path, normal)
+  for field in partial.glob("*.npy"):
+    field.unlink()
+  for leftover in partial.glob("*.tmp"):
+    leftover.unlink()
+  partial.rmdir()
+  return normal
 
 
 def publish(path, valid, run, surface, normal, east, north):

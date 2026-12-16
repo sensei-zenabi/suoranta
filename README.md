@@ -22,7 +22,17 @@ python3 -m venv .venv
 .venv/bin/python tools/ocean.py
 ```
 
-The [Pages workflow](.github/workflows/weather.yml) refreshes both layers on pushes to `main` and on manual runs. Scheduled runs request Atmosphere at minute 47 every hour and retry Ocean hourly until SST covers at least yesterday and currents cover today (UTC). A missing cache triggers a fresh download. It reuses the processed RTOFS grid by model date. Set the repository's Pages source to **GitHub Actions** and configure the custom domain in the Pages settings. A failed download preserves the cached snapshot for that layer and emits a warning. Without a usable copy of both layers the build stops and Pages keeps the previous deployment. Open dashboards check for a new snapshot every minute.
+## Automatic publication
+
+Set Pages to GitHub Actions and retain www.budostack.com as the custom domain. All schedules are UTC and can also be started manually on main.
+
+- [Climatology](.github/workflows/climatology.yml) runs at 00:13, 06:13, 12:13 and 18:13. It prepares up to seven days ahead within a 42-minute work budget, sequentially. The Actions cache holds monthly inventories and partial yearly grids. Only complete averages become compressed float32 assets on monthly cfs-v1-MM prereleases. A full grid uses 4,152,960 bytes before compression. Check actual upload sizes and runner minutes during the first week.
+- [Atmosphere](.github/workflows/atmosphere.yml) runs hourly at :47 and after climatology. It accepts a GFS valid time within three hours only with an exact matching normal. On initial setup start Climatology first. If a normal is missing, the old map remains visible.
+- [Ocean](.github/workflows/ocean.yml) runs every three hours at :27. Daily normals are stored on the oisst-v1 prerelease. RTOFS grids are cached separately.
+- [Deployment](.github/workflows/weather.yml) runs on pushes and after each successful generator. It compares validated snapshots with public copies, preserving the newest dates. Missing both copies of a layer stops deployment. No commit to main is needed to refresh data.
+- [Monitoring](.github/workflows/monitor.yml) checks both public files hourly at :21, retries once, and fails at ages of 3 hours for GFS, 48 for SST or 36 for currents. Inspect run history for missed schedules as well as failures. Open tabs check every minute.
+
+Keep the generated prereleases and their tags. Change the tag versions before changing the baseline or grid. The two normal producers need contents write access. Only publication needs Pages and OIDC permissions. Run `python tools/test_pipeline.py` for offline regression tests and `python tools/snapshots.py monitor` for live checks.
 
 ## Data and method
 

@@ -567,15 +567,15 @@
     const hour = 60 * 60 * 1000;
     const now = Date.now();
     const age = snapshot ? now - Date.parse(snapshot.valid) : Infinity;
-    const fresh = !mode.failed && age < (isOcean() ? 72 : 2) * hour &&
-      (!isOcean() || now - Date.parse(snapshot.currentValid) < 48 * hour);
+    const fresh = !mode.failed && age < (isOcean() ? 48 : 3) * hour &&
+      (!isOcean() || now - Date.parse(snapshot.currentValid) < 36 * hour);
     status.dataset.live = fresh;
     if (isOcean()) {
       statusText.textContent = fresh ? (snapshot.preliminary ? 'Preliminary SST analysis' : 'Latest SST analysis') :
-        snapshot ? 'Showing last available ocean data' : mode.refreshing ? 'Loading ocean data' : 'Ocean data unavailable';
+        snapshot ? 'Stale or unavailable update · Last ocean data' : mode.refreshing ? 'Loading ocean data' : 'Ocean data unavailable';
     } else {
       statusText.textContent = fresh ? 'Current model estimate' :
-        snapshot ? 'Showing last available model' : 'Model data unavailable';
+        snapshot ? 'Stale or unavailable update · Last model' : 'Model data unavailable';
     }
   }
 
