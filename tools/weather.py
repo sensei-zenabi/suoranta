@@ -32,7 +32,7 @@ LAYERS = Path("data/latest.js")
 NETCDF_LOCK = Lock()
 
 
-def fetch(url, byte_range=None, *, retry_delay=0):
+def fetch(url, byte_range=None, *, retry_delay=0, with_size=False):
     headers = {"User-Agent": "BUDOSTACK-weather/1.0"}
     if byte_range:
         headers["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
@@ -50,6 +50,8 @@ def fetch(url, byte_range=None, *, retry_delay=0):
                 data = response.read()
                 if byte_range and len(data) != byte_range[1] - byte_range[0] + 1:
                     raise ValueError(f"Incomplete range response for {url}")
+                if with_size:
+                    return data, int(response.headers["Content-Range"].split("/")[-1])
                 return data
         except HTTPError as error:
             if error.code in {404, 410, 429}:
@@ -276,23 +278,90 @@ def mirror_field(target):
     return interpolate(lat, lon, temperatures)
 
 
+def unindexed_record(url, target, cache):
+  """Locate complete GRIB messages by valid time when NOAA omits the .inv."""
+  from calendar import monthrange
+  path = cache / f"{target:%Y%m}.ranges" if cache else None
+  index = json.loads(path.read_text()) if path and path.exists() else {}
+  if not index:
+    header, size = fetch(url, (0, 15), with_size=True)
+    if header[:4] != b"GRIB":
+      raise ValueError("Invalid archive")
+    index["size"] = size
+  size = index["size"]
+  count = monthrange(target.year, target.month)[1] * 28
+  mean = size / count
+
+  def ordinal(stamp):
+    return (stamp.day - 1) * 28 + stamp.hour // 6 * 7 + stamp.hour % 6
+
+  wanted = ordinal(target)
+  for attempt in range(4):
+    if str(wanted) in index:
+      return fetch(url, index[str(wanted)])
+    known = [int(k) for k in index if k != "size"]
+    closest = min(known, key=lambda x: abs(x - wanted)) if known else 0
+    base = index.get(str(closest), [0])[0]
+    estimate = base + (wanted - closest) * mean
+    window = min(size, int(5 * mean))
+    start = max(0, min(size - window, int(estimate - mean)))
+    block = fetch(url, (start, start + window - 1))
+    found = None
+    pos = block.find(b"GRIB")
+    while 0 <= pos <= len(block) - 16:
+      length = int.from_bytes(block[pos + 8:pos + 16], "big")
+      record = block[pos:pos + length]
+      if length < 20 or len(record) != length or not record.endswith(b"7777"):
+        pos = block.find(b"GRIB", pos + 4)
+        continue
+      with grib_record(record) as msg:
+        valid = grib_time(msg, "validityDate", "validityTime")
+        run = grib_time(msg, "dataDate", "dataTime")
+        if valid.month == target.month and valid.year == target.year and valid - run == valid.hour % 6 * HOUR:
+          check_record(msg, valid, 2, 167, "K")
+          index[str(ordinal(valid))] = [start + pos, start + pos + length - 1]
+          if valid == target:
+            found = record
+      pos = block.find(b"GRIB", pos + length)
+    if path:
+      tmp = path.with_suffix(".tmp")
+      tmp.write_text(json.dumps(index))
+      tmp.replace(path)
+    if found:
+      return found
+    if len(index) == len(known) + 1:
+      break
+  raise ValueError(f"No matching GRIB record located for {target}")
+
+
 def historical_field(target, cache=None):
     url, inventory_url = archive_urls(target)
-    try:
-        inventory = cache / f"{target:%Y%m}.inv" if cache else None
-        if inventory and inventory.exists():
-            index = inventory.read_bytes()
-        else:
+    inventory = cache / f"{target:%Y%m}.inv" if cache else None
+    index = None
+    if inventory and inventory.exists():
+        index = inventory.read_bytes()
+    elif not cache or not (cache / f"{target:%Y%m}.ranges").exists():
+        try:
             index = fetch(inventory_url)
-            if inventory and index.startswith(b"1:0:"):
+        except HTTPError as error:
+            if error.code not in {404, 410}:
+                raise
+    try:
+        if index:
+            span = select_range(index, target)
+            if inventory and not inventory.exists():
                 tmp = inventory.with_suffix(".tmp")
                 tmp.write_bytes(index)
                 tmp.replace(inventory)
-        byte_range = select_range(index, target)
-        data = fetch(url, byte_range)
+            data = fetch(url, span)
+        else:
+            data = unindexed_record(url, target, cache)
     except HTTPError as error:
         if error.code not in {404, 410}:
             raise
+        return mirror_field(target)
+    except ValueError as error:
+        print(f"Archive lookup failed for {target}: {error}", flush=True)
         return mirror_field(target)
     with grib_record(data) as message:
         check_record(message, target, 2, 167, "K")

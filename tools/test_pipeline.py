@@ -50,6 +50,28 @@ class PipelineTests(unittest.TestCase):
       weather.historical_field(NOW)
       mirror.assert_called_once_with(NOW)
 
+  def test_unindexed_month(self):
+    from contextlib import nullcontext
+    import calendar
+    count = calendar.monthrange(NOW.year, NOW.month)[1] * 28
+    def record(i):
+      return b"GRIB" + i.to_bytes(4, "big") + (20).to_bytes(8, "big") + b"7777"
+    data = b"".join(record(i) for i in range(count))
+    def stamp(raw, date_key, time_key):
+      slot = int.from_bytes(raw[4:8], "big")
+      base = NOW.replace(day=1, hour=0) + timedelta(hours=6 * (slot // 7))
+      return base if date_key == "dataDate" else base + timedelta(hours=slot % 7)
+    def ranged(url, span, with_size=False):
+      raw = data[span[0]:span[1]+1]
+      return (raw, len(data)) if with_size else raw
+    with TemporaryDirectory() as temp, patch("weather.fetch", side_effect=ranged) as fetch, \
+        patch("weather.grib_record", side_effect=nullcontext), patch("weather.check_record"), \
+        patch("weather.grib_time", side_effect=stamp):
+      for attempt in range(2):
+        result = weather.unindexed_record("url", NOW, Path(temp))
+        self.assertEqual(stamp(result, "validityDate", ""), NOW)
+      self.assertEqual(fetch.call_count, 3)
+
   def test_missing_baseline_does_not_download_history(self):
     with patch("pipeline.assets", return_value=set()), patch("weather.fetch") as fetch:
       with self.assertRaises(RuntimeError):

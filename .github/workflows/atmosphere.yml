@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '47 * * * *'
+  push:
+    branches: [main]
+    paths: ['tools/weather.py', 'tools/pipeline.py', '.github/workflows/atmosphere.yml']
   workflow_run:
     workflows: ['Prepare climatology']
     types: [completed]
