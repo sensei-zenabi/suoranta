@@ -58,6 +58,9 @@
   let pixelRatio = 1;
   let redrawPending = false;
   let dragged = false;
+  // Measure displacement from first contact in CSS pixels, independent of screen density.
+  const touchSlop = 10;
+  const withinTap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= touchSlop;
 
   const mod = (value, range) => ((value % range) + range) % range;
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -307,7 +310,9 @@
     updateInspection();
     tooltip.hidden = false;
     tooltip.style.left = `${clamp(point.x + 14, 4, width() - tooltip.offsetWidth - 4)}px`;
-    tooltip.style.top = `${clamp(point.y + 14, 4, height() - tooltip.offsetHeight - 4)}px`;
+    const above = pinned && point.y > height() / 2;
+    const top = above ? point.y - tooltip.offsetHeight - 14 : point.y + 14;
+    tooltip.style.top = `${clamp(top, 4, height() - tooltip.offsetHeight - 4)}px`;
     if (redrawPin) scheduleDraw();
   }
 
@@ -372,7 +377,9 @@
 
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0 || points.size >= 2) return;
-    if (!points.size) dragged = false;
+    // A second contact means pinch, even when neither finger moves.
+    dragged = points.size > 0;
+    if (dragged) tooltip.hidden = true;
     points.set(event.pointerId, screenPoint(event));
     canvas.setPointerCapture(event.pointerId);
   });
@@ -384,6 +391,8 @@
       return;
     }
     const previous = points.get(event.pointerId);
+    // Keep the original point until the gesture crosses the drag threshold.
+    if (!dragged && event.pointerType === 'touch' && withinTap(previous, point)) return;
     const before = [...points.values()];
     points.set(event.pointerId, point);
     const dx = point.x - previous.x;
@@ -403,9 +412,14 @@
   });
 
   function finishPointer(event) {
+    const start = points.get(event.pointerId);
     if (!points.delete(event.pointerId)) return;
     if (!points.size) {
-      if (event.type === 'pointerup' && !dragged) inspect(screenPoint(event), true);
+      if (event.type === 'pointerup' && !dragged) {
+        const end = screenPoint(event);
+        if (event.pointerType !== 'touch') inspect(end, true);
+        else if (withinTap(start, end)) inspect(start, true);
+      }
       canvas.classList.remove('dragging');
     }
   }
