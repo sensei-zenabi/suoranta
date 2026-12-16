@@ -22,7 +22,7 @@ python3 -m venv .venv
 .venv/bin/python tools/ocean.py
 ```
 
-The [Pages workflow](.github/workflows/weather.yml) refreshes both layers on pushes to `main` and on manual runs. Scheduled runs request Atmosphere at minute 47 every hour and Ocean once daily from 12:47 UTC if its cached file predates today. A missing cache triggers a fresh download. It reuses the processed RTOFS grid by model date. Set the repository's Pages source to **GitHub Actions** and configure the custom domain in the Pages settings. A failed download preserves the cached snapshot for that layer and emits a warning. Without a usable copy of both layers the build stops and Pages keeps the previous deployment. Open dashboards check for a new snapshot every minute.
+The [Pages workflow](.github/workflows/weather.yml) refreshes both layers on pushes to `main` and on manual runs. Scheduled runs request Atmosphere at minute 47 every hour and retry Ocean hourly until SST covers at least yesterday and currents cover today (UTC). A missing cache triggers a fresh download. It reuses the processed RTOFS grid by model date. Set the repository's Pages source to **GitHub Actions** and configure the custom domain in the Pages settings. A failed download preserves the cached snapshot for that layer and emits a warning. Without a usable copy of both layers the build stops and Pages keeps the previous deployment. Open dashboards check for a new snapshot every minute.
 
 ## Data and method
 
