@@ -1,22 +1,22 @@
-name: Prepare climatology
+name: Prepare daily normals
 on:
   workflow_dispatch:
   schedule:
-    - cron: '13 */6 * * *'
+    - cron: '13 1,9 * * *'
   push:
     branches: [main]
-    paths: ['tools/**', 'requirements.txt', '.github/workflows/climatology.yml']
+    paths: ['tools/daily_normal.py', 'tools/weather.py', 'requirements.txt', '.github/workflows/climatology.yml']
 
 permissions: {}
 concurrency:
-  group: maps-climatology
+  group: daily-normals
   cancel-in-progress: false
 
 jobs:
   generate:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 160
     permissions:
       contents: write
     steps:
@@ -32,13 +32,13 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: .weather-cache
-          key: prepare-v2-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: prepare-v2-
-      - run: timeout 48m python -u tools/pipeline.py prepare
+          key: baseline-day-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: baseline-day-v1-
+      - run: timeout 150m python -u tools/daily_normal.py
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/cache/save@v4
         if: always() && !cancelled()
         with:
           path: .weather-cache
-          key: prepare-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          key: baseline-day-v1-${{ github.run_id }}-${{ github.run_attempt }}
