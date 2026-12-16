@@ -38,6 +38,8 @@ h1 { margin: 0; font-size: clamp(2.1rem, 5vw, 4.65rem); line-height: 1; letter-s
 .map-toolbar, .map-footer { align-items: center; gap: 16px; padding: 12px 18px; }
 .map-toolbar { display: flex; justify-content: space-between; color: var(--muted); font: .73rem var(--mono); min-height: 46px; }
 .map-footer { display: grid; grid-template-columns: minmax(0, 430px) minmax(15rem, 1fr); }
+.map-source-block { display: grid; gap: 6px; white-space: nowrap; }
+#global-mean { margin-left: 5px; font-variant-numeric: tabular-nums; }
 .map-toolbar strong { color: var(--text); }
 .mode-selector { display: flex; padding: 2px; gap: 2px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); }
 .mode-selector button { min-height: 34px; padding: 0 10px; border: 0; border-radius: 3px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }

@@ -622,8 +622,36 @@
     return match[2];
   }
 
+  function globalMean(values, ocean) {
+    // Equal longitude spans. GFS includes half-height cells at the poles.
+    let weighted = 0;
+    let area = 0;
+    for (let row = 0; row < values.length / worldWidth; row++) {
+      const latitude = 90 - (row + (ocean ? 0.5 : 0)) * 0.25;
+      const north = Math.min(90, latitude + 0.125);
+      const south = Math.max(-90, latitude - 0.125);
+      const weight = Math.sin(north * radians) - Math.sin(south * radians);
+      let sum = 0;
+      let count = 0;
+      for (let i = row * worldWidth; i < (row + 1) * worldWidth; i++) {
+        if (values[i] === missing) continue;
+        sum += values[i];
+        count++;
+      }
+      weighted += sum * weight;
+      area += count * weight;
+    }
+    return area ? weighted / (100 * area) : null;
+  }
+
   function showSnapshot() {
     snapshot = mode.snapshot;
+    const mean = snapshot?.globalMean;
+    const label = document.querySelector('#global-mean');
+    label.textContent = mean == null ? '—' :
+      `${mean >= 0.005 ? '+' : mean <= -0.005 ? '−' : ''}${Math.abs(mean).toFixed(2)} °C`;
+    label.title = isOcean() ? 'Area-weighted daily SST anomaly over valid ocean cells' :
+      'Area-weighted daily air temperature anomaly over land and ocean';
     validTime.textContent = snapshot?.valid.slice(0, 10) ?? '—';
     if (snapshot) validTime.dateTime = snapshot.valid.slice(0, 10);
     else validTime.removeAttribute('datetime');
@@ -654,7 +682,7 @@
           return field;
         }
         const values = decode(0);
-        layerMode.snapshot = { ...header, values, temperatures: decode(1), east: decode(2),
+        layerMode.snapshot = { ...header, values, globalMean: globalMean(values, layerMode === modes.ocean), temperatures: decode(1), east: decode(2),
           north: decode(3), speeds: decode(4), image: paint(values, layerMode) };
       }
       layerMode.failed = false;

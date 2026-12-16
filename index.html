@@ -7,11 +7,11 @@
   <meta name="description" content="Explore global air and sea surface temperature anomalies, winds and ocean currents using NOAA data.">
   <title>BUDOSTACK | Powered by NOAA</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2310191f'/%3E%3Cg fill='none' stroke='%23a7e4c4' stroke-width='1.2'%3E%3Ccircle cx='16' cy='16' r='12'/%3E%3Cellipse cx='16' cy='16' rx='5.5' ry='12'/%3E%3Cpath d='M4 16h24M7 10h18M7 22h18'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=daily1">
+  <link rel="stylesheet" href="style.css?v=mean1">
   <script defer src="assets/world.js"></script>
   <script defer src="data/latest.js"></script>
   <script defer src="flow.js"></script>
-  <script defer src="map.js?v=daily1"></script>
+  <script defer src="map.js?v=mean1"></script>
 </head>
 <body>
   <header class="masthead">
@@ -36,7 +36,10 @@
       </header>
       <div class="map-card">
         <div class="map-toolbar">
-          <span><strong id="map-source">NOAA GFS</strong><span class="divider"></span>0.25° grid</span>
+          <div class="map-source-block">
+            <span><strong id="map-source">NOAA GFS</strong><span class="divider"></span>0.25° grid</span>
+            <span>Global mean anomaly <strong id="global-mean" aria-live="polite">—</strong></span>
+          </div>
           <div class="mode-selector" role="group" aria-label="Map mode">
             <button type="button" value="atmosphere" aria-pressed="true">ATMOSPHERE</button>
             <button type="button" value="ocean" aria-pressed="false">OCEAN</button>
@@ -120,6 +123,7 @@
         </p>
       </div>
       <div class="shared-method">
+        <p>The global mean anomaly weights each valid grid cell by its surface area. Atmosphere covers air over land and ocean. Ocean covers only cells with valid sea surface temperature anomalies. Both use the full daily grid relative to 1991–2020, regardless of zoom or color scale. Positive values indicate warmer conditions and negative values indicate cooler conditions.</p>
         <p>Both maps cover the same complete UTC day, from midnight to midnight. The speed readout averages hourly speeds. Direction and particle motion use the mean eastward and northward velocities, so opposing flows can cancel. Cells missing an hourly sample have no daily value for that field.</p>
         <p>Daily processing starts at 14:00 UTC and retries at 17:00, 20:00 and 23:00 UTC if needed. Both maps advance together after validation. The last update shows when the pair was generated.</p>
         <p>BUDOSTACK is an independent visualization. Both modes use public-domain Natural Earth data and the Miller cylindrical projection. Atmosphere uses the 1:110m country boundaries.</p>
