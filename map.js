@@ -609,12 +609,13 @@
     });
   }
 
-  async function fetchSnapshot(layerMode) {
+  async function fetchSnapshot(layerMode, retry = false) {
     const path = `data/${layerMode.file}.js` + (generation && window.location.protocol !== 'file:' ? `?v=${encodeURIComponent(generation)}` : '');
     if (window.location.protocol === 'file:' && layerMode === modes.ocean) {
       return loadScriptValue(path, layerMode.global);
     }
-    const response = await fetch(path, { cache: 'no-cache', signal: AbortSignal.timeout(20000) });
+    const url = retry ? `data/${layerMode.file}.js?retry=${Date.now()}` : path;
+    const response = await fetch(url, { cache: retry ? 'no-store' : 'no-cache', signal: AbortSignal.timeout(45000) });
     if (!response.ok) throw new Error('Snapshot unavailable');
     const script = await response.text();
     const match = /^globalThis\.([A-Za-z]+) = '([A-Za-z0-9+/=]+)';\s*$/.exec(script);
@@ -666,11 +667,24 @@
   async function refresh(layerMode = mode, initialPayload) {
     if (layerMode.refreshing) return;
     layerMode.refreshing = true;
-    if (layerMode === mode && isOcean() && !snapshot) showSnapshot();
+    if (layerMode === mode && !snapshot) showSnapshot();
     try {
-      const { header, grid, count } = await readSnapshot(initialPayload ?? await fetchSnapshot(layerMode), layerMode);
-      if (generation && generation !== header.updatedAt) throw new Error('Waiting for matching daily maps');
-      generation = header.updatedAt;
+      let data;
+      try {
+        data = await readSnapshot(initialPayload ?? await fetchSnapshot(layerMode), layerMode);
+        if (generation && Date.parse(data.header.updatedAt) < Date.parse(generation)) {
+          throw new Error('Older cached map');
+        }
+      } catch (error) {
+        if (window.location.protocol === 'file:') throw error;
+        data = await readSnapshot(await fetchSnapshot(layerMode, true), layerMode);
+      }
+      const { header, grid, count } = data;
+      // A newer layer can arrive before the manifest poll. Never pin a tab to the older build.
+      if (generation && Date.parse(header.updatedAt) < Date.parse(generation)) {
+        throw new Error('Daily map still propagating');
+      }
+      if (layerMode !== mode && generation !== header.updatedAt) return;
       const previous = layerMode.snapshot;
       if (!previous || previous.updatedAt !== header.updatedAt) {
         function decode(layer) {
@@ -684,6 +698,11 @@
         const values = decode(0);
         layerMode.snapshot = { ...header, values, globalMean: globalMean(values, layerMode === modes.ocean), temperatures: decode(1), east: decode(2),
           north: decode(3), speeds: decode(4), image: paint(values, layerMode) };
+      }
+      if (generation !== header.updatedAt) {
+        const other = layerMode === modes.ocean ? modes.atmosphere : modes.ocean;
+        other.snapshot = undefined;
+        generation = header.updatedAt;
       }
       layerMode.failed = false;
     } catch (error) {
@@ -739,7 +758,7 @@
 
   if (window.location.protocol !== 'file:') {
     async function checkPublication() {
-      if (!generation || !mode.snapshot) return refresh();
+      if (!generation) return refresh();
       try {
         const response = await fetch('data/day.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error('Publication check failed');
@@ -750,6 +769,7 @@
           await refresh();
           return;
         }
+        if (!mode.snapshot || mode.failed) return refresh();
         mode.failed = false;
       } catch {
         mode.failed = true;
