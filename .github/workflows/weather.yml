@@ -70,8 +70,21 @@ jobs:
             fi
           }
           refresh weather latest.js 240s
-          if [[ "$GITHUB_EVENT_NAME" != schedule || ! -s _site/data/ocean.js ]] ||
-             [[ "$(date -u -r _site/data/ocean.js +%F)" != "$(date -u +%F)" && "$(date -u +%H)" > "11" ]]; then
+          ocean_current() {
+            python - <<'PY'
+          import base64, gzip, json
+          from datetime import UTC, datetime, timedelta
+          from pathlib import Path
+          encoded = Path("_site/data/ocean.js").read_bytes().split(b"'")[1]
+          header = json.loads(gzip.decompress(base64.b64decode(encoded)).split(b"\n", 1)[0])
+          today = datetime.now(UTC).date()
+          sst = header["valid"][:10]
+          currents = header["currentValid"][:10]
+          print(f"Cached SST {sst}, currents {currents}")
+          raise SystemExit(0 if sst >= str(today - timedelta(days=1)) and currents >= str(today) else 1)
+          PY
+          }
+          if [[ "$GITHUB_EVENT_NAME" != schedule || ! -s _site/data/ocean.js ]] || ! ocean_current; then
             refresh ocean ocean.js 360s
           fi
           for file in latest.js ocean.js; do
