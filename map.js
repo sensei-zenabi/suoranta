@@ -18,15 +18,15 @@
     atmosphere: {
       file: 'latest', global: 'budostackSnapshot', enabled: enableMotion,
       title: 'Global temperature anomaly',
-      description: '2-meter air temperature compared with the 1991–2020 average.',
-      source: 'NOAA GFS', layer: 'Wind', temperature: 'Current temperature', legend: 'Temperature anomaly',
+      description: 'Daily mean 2-meter air temperature compared with the 1991–2020 daily average.',
+      source: 'NOAA GFS', layer: 'Wind', temperature: 'Mean temperature', legend: 'Temperature anomaly',
       limit: 10, resolution: 100, calm: 0.05, motion: 1,
     },
     ocean: {
       file: 'ocean', global: 'budostackOceanSnapshot', enabled: enableMotion,
       title: 'Sea surface temperature anomaly',
-      description: 'Sea surface temperature compared with the daily 1991–2020 average.',
-      source: 'NOAA OISST / RTOFS', layer: 'Current', temperature: 'Sea surface temperature', legend: 'SST anomaly',
+      description: 'Daily sea surface temperature compared with the 1991–2020 daily average.',
+      source: 'NOAA OISST / RTOFS', layer: 'Current', temperature: 'Daily SST', legend: 'SST anomaly',
       limit: 5, resolution: 1000, calm: 0.01, motion: 12, trailSpacing: 1.25,
       trailStyle: { historyTicks: 7, opacity: 0.84 },
     },
@@ -38,7 +38,6 @@
   const status = document.querySelector('#status');
   const statusText = document.querySelector('#status-text');
   const validTime = document.querySelector('#valid');
-  const cycle = document.querySelector('#cycle');
   const points = new Map();
   const worldWidth = 1440;
   const gridRows = 721;
@@ -102,7 +101,7 @@
     return (tl * (1 - fx) + tr * fx) * (1 - fy) + (bl * (1 - fx) + br * fx) * fy;
   }
 
-  function windAt(x, y, vector = {}) {
+  function windAt(x, y, vector = {}, inspectSpeed = false) {
     if (!snapshot?.east || y < 0 || y > worldHeight) return;
     const lat = unprojectLatitude(y);
     const offset = isOcean() ? 0.5 : 0;
@@ -124,6 +123,9 @@
     }
     vector.east = bilinear(snapshot.east, first, second, left, right, fx, fy, nearest) / mode.resolution;
     vector.north = bilinear(snapshot.north, first, second, left, right, fx, fy, nearest) / mode.resolution;
+    if (inspectSpeed) {
+      vector.meanSpeed = bilinear(snapshot.speeds, first, second, left, right, fx, fy, nearest) / mode.resolution;
+    }
     vector.lat = lat;
     vector.speed = Math.sqrt(vector.east * vector.east + vector.north * vector.north);
     return vector;
@@ -353,15 +355,15 @@
     output.value = isOcean() && temperatureText === '—' ? `${coord} · No SST data` :
       `${coord} · ${tempLabel} ${temperatureText} · Anomaly ${anomalyText}`;
 
-    const wind = !land && (mode.enabled || !windOverlay) ? windAt(location.world.x, location.world.y) : undefined;
+    const wind = !land ? windAt(location.world.x, location.world.y, {}, true) : undefined;
     tipWind.hidden = !wind;
     if (wind) {
       const bearing = mod(Math.atan2(wind.east, wind.north) / radians, 360);
       const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
       const direction = wind.speed < mode.calm
-        ? 'Calm'
+        ? (wind.meanSpeed < mode.calm ? 'Calm' : 'Variable')
         : `${directions[Math.round(bearing / 45) % 8]} ${Math.round(bearing) % 360}°`;
-      const speed = `${wind.speed.toFixed(isOcean() ? 2 : 1)} m/s`;
+      const speed = `${wind.meanSpeed.toFixed(isOcean() ? 2 : 1)} m/s`;
       tipWindSpeed.textContent = speed;
       tipWindDirection.textContent = direction;
       output.value += ` · ${mode.layer} ${speed} · ${direction}`;
@@ -555,10 +557,10 @@
     const ocean = layerMode === modes.ocean;
     const rows = gridRows - Number(ocean);
     const count = worldWidth * rows;
-    const gridCounts = [0, 1, 2, 4, 4];
-    if (!(ocean ? [4] : [1, 2, 3]).includes(header.version) || header.width !== worldWidth || header.height !== rows ||
-        bytes.length !== end + 1 + count * 2 * gridCounts[header.version] || !Number.isFinite(Date.parse(header.valid)) ||
-        !Number.isFinite(Date.parse(ocean ? header.currentValid : header.run))) throw new Error('Invalid model data');
+    if (header.version !== (ocean ? 6 : 5) || header.width !== worldWidth || header.height !== rows ||
+        header.hours !== 24 || Date.parse(header.end) - Date.parse(header.valid) !== 86400000 ||
+        !header.valid.endsWith('T00:00:00Z') || !(Date.parse(header.updatedAt) >= Date.parse(header.end)) ||
+        bytes.length !== end + 1 + count * 10) throw new Error('Invalid daily data');
     return { header, grid: new DataView(data, end + 1), count };
   }
 
@@ -570,28 +572,24 @@
   }
 
   function updateSchedule() {
-    // Match the UTC cron slots in atmosphere.yml and ocean.yml.
-    const interval = (isOcean() ? 3 : 1) * 3600000;
-    const offset = (isOcean() ? 27 : 47) * 60000;
-    const next = (Math.floor((Date.now() - offset) / interval) + 1) * interval + offset;
-    displayTime(document.querySelector('#next-update'), new Date(next).toISOString());
+    const now = new Date();
+    const next = new Date(now);
+    next.setUTCHours(14, 0, 0, 0);
+    const yesterday = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
+    if (snapshot?.valid.startsWith(yesterday)) next.setUTCDate(next.getUTCDate() + 1);
+    else if (next <= now) {
+      while (next <= now && next.getUTCHours() < 23) next.setUTCHours(next.getUTCHours() + 3);
+      if (next <= now) next.setUTCHours(38);
+    }
+    displayTime(document.querySelector('#next-update'), next.toISOString());
   }
 
   function updateStatus() {
     updateSchedule();
-    const hour = 60 * 60 * 1000;
-    const now = Date.now();
-    const age = snapshot ? now - Date.parse(snapshot.valid) : Infinity;
-    const fresh = !mode.failed && age < (isOcean() ? 48 : 3) * hour &&
-      (!isOcean() || now - Date.parse(snapshot.currentValid) < 36 * hour);
-    status.dataset.live = fresh;
-    if (isOcean()) {
-      statusText.textContent = fresh ? (snapshot.preliminary ? 'Preliminary SST analysis' : 'Latest SST analysis') :
-        snapshot ? 'Stale or unavailable update · Last ocean data' : mode.refreshing ? 'Loading ocean data' : 'Ocean data unavailable';
-    } else {
-      statusText.textContent = fresh ? 'Current model estimate' :
-        snapshot ? 'Stale or unavailable update · Last model' : 'Model data unavailable';
-    }
+    const fresh = snapshot && !mode.failed && Date.now() - Date.parse(snapshot.valid) < 66 * 3600000;
+    status.dataset.live = Boolean(fresh);
+    statusText.textContent = fresh ? (isOcean() && snapshot.preliminary ? 'Daily mean · Preliminary SST' : 'Daily mean') :
+      snapshot ? 'Showing previous daily map' : mode.refreshing ? 'Loading daily map' : 'Daily data unavailable';
   }
 
   function loadScriptValue(path, key) {
@@ -612,7 +610,7 @@
   }
 
   async function fetchSnapshot(layerMode) {
-    const path = `data/${layerMode.file}.js`;
+    const path = `data/${layerMode.file}.js` + (generation && window.location.protocol !== 'file:' ? `?v=${encodeURIComponent(generation)}` : '');
     if (window.location.protocol === 'file:' && layerMode === modes.ocean) {
       return loadScriptValue(path, layerMode.global);
     }
@@ -626,10 +624,9 @@
 
   function showSnapshot() {
     snapshot = mode.snapshot;
-    document.querySelector('#valid-label').textContent = isOcean() ? 'SST' : 'Air & wind';
-    document.querySelector('#cycle-label').textContent = isOcean() ? 'Currents' : 'GFS run';
-    displayTime(validTime, snapshot?.valid);
-    displayTime(cycle, isOcean() ? snapshot?.currentValid : snapshot?.run);
+    validTime.textContent = snapshot?.valid.slice(0, 10) ?? '—';
+    if (snapshot) validTime.dateTime = snapshot.valid.slice(0, 10);
+    else validTime.removeAttribute('datetime');
     displayTime(document.querySelector('#last-update'), snapshot?.updatedAt);
     windOverlay?.refreshField();
     updateWindOverlay();
@@ -637,29 +634,28 @@
     updateStatus();
   }
 
+  let generation;
   async function refresh(layerMode = mode, initialPayload) {
     if (layerMode.refreshing) return;
     layerMode.refreshing = true;
     if (layerMode === mode && isOcean() && !snapshot) showSnapshot();
     try {
       const { header, grid, count } = await readSnapshot(initialPayload ?? await fetchSnapshot(layerMode), layerMode);
+      if (generation && generation !== header.updatedAt) throw new Error('Waiting for matching daily maps');
+      generation = header.updatedAt;
       const previous = layerMode.snapshot;
-      if (!previous || previous.valid !== header.valid || previous.run !== header.run ||
-          previous.currentValid !== header.currentValid || previous.preliminary !== header.preliminary ||
-          previous.updatedAt !== header.updatedAt || previous.version !== header.version) {
+      if (!previous || previous.updatedAt !== header.updatedAt) {
         function decode(layer) {
           const field = new Int16Array(count);
           for (let i = 0; i < count; i++) {
             const value = grid.getInt16((count * layer + i) * 2, true);
-            field[i] = header.version >= 3 && i % worldWidth !== 0 ? field[i - 1] + value : value;
+            field[i] = i % worldWidth !== 0 ? field[i - 1] + value : value;
           }
           return field;
         }
         const values = decode(0);
-        const temperatures = header.version >= 2 ? decode(1) : undefined;
-        const east = header.version >= 3 ? decode(2) : undefined;
-        const north = header.version >= 3 ? decode(3) : undefined;
-        layerMode.snapshot = { ...header, values, temperatures, east, north, image: paint(values, layerMode) };
+        layerMode.snapshot = { ...header, values, temperatures: decode(1), east: decode(2),
+          north: decode(3), speeds: decode(4), image: paint(values, layerMode) };
       }
       layerMode.failed = false;
     } catch (error) {
@@ -685,7 +681,7 @@
       document.querySelector('#map-source').textContent = mode.source;
       document.querySelector('#flow-label').textContent = ocean ? 'CURRENTS' : 'WIND';
       document.querySelector('#tip-temperature-label').textContent = mode.temperature;
-      document.querySelector('#tip-speed-label').textContent = `${mode.layer} speed`;
+      document.querySelector('#tip-speed-label').textContent = `Mean ${mode.layer.toLowerCase()} speed`;
       document.querySelector('#tip-direction-label').textContent = `${mode.layer} toward`;
       document.querySelector('#legend-label').textContent = mode.legend;
       document.querySelector('#atmosphere-method').hidden = ocean;
@@ -701,7 +697,7 @@
       tooltip.hidden = true;
       showSnapshot();
       if (ocean) loadOceanBoundaries();
-      if (!mode.snapshot || window.location.protocol !== 'file:') refresh();
+      if (!mode.snapshot) refresh();
     };
   }
 
@@ -714,9 +710,27 @@
   delete globalThis.budostackSnapshot;
 
   if (window.location.protocol !== 'file:') {
-    setInterval(refresh, 60_000);
+    async function checkPublication() {
+      if (!generation || !mode.snapshot) return refresh();
+      try {
+        const response = await fetch('data/day.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error('Publication check failed');
+        const latest = await response.json();
+        if (Date.parse(latest.updatedAt) > Date.parse(generation)) {
+          generation = latest.updatedAt;
+          modes.atmosphere.snapshot = modes.ocean.snapshot = undefined;
+          await refresh();
+          return;
+        }
+        mode.failed = false;
+      } catch {
+        mode.failed = true;
+      }
+      updateStatus();
+    }
+    setInterval(checkPublication, 60_000);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) refresh();
+      if (!document.hidden) checkPublication();
     });
   }
 }

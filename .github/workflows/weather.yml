@@ -1,22 +1,86 @@
-name: Deploy maps
+name: Publish synchronized daily maps
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  workflow_call:
-
+  schedule:
+    - cron: '0 14,17,20,23 * * *'
 permissions: {}
 concurrency:
   group: weather-pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  target:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    outputs:
+      day: ${{ steps.date.outputs.day }}
+    steps:
+      - id: date
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          day=$(date -u -d yesterday +%F)
+          if [[ "$EVENT" == schedule ]] && curl --max-time 30 -fsSL "https://www.budostack.com/data/day.json?t=$GITHUB_RUN_ID" | jq -e --arg day "$day" '.day == $day'; then
+            echo "Both maps already published for $day"
+          else
+            echo "day=$day" >> "$GITHUB_OUTPUT"
+          fi
+
+  generate:
+    needs: target
+    if: needs.target.outputs.day != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        layer: [air, sea]
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      contents: write
+    env:
+      DAY: ${{ needs.target.outputs.day }}
+      LAYER: ${{ matrix.layer }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: .daily/${{ env.DAY }}/${{ env.LAYER }}.npz
+          key: samples-v1-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: samples-v1-${{ env.DAY }}-${{ env.LAYER }}-
+      - run: timeout 55m python -u tools/daily.py "$LAYER" "$DAY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/cache/save@v4
+        if: always() && !cancelled()
+        with:
+          path: .daily/${{ env.DAY }}/${{ env.LAYER }}.npz
+          key: samples-v1-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samples-${{ env.LAYER }}
+          path: .daily/${{ env.DAY }}/*.npz
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+
+  build:
+    needs: [target, generate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
     permissions:
       contents: read
+      actions: read
+    env:
+      DAY: ${{ needs.target.outputs.day }}
     outputs:
       artifact: ${{ steps.artifact.outputs.name }}
     steps:
@@ -26,22 +90,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/cache/restore@v4
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
         with:
-          path: data/latest.js
-          key: map-v2-latest-${{ github.run_id }}-${{ github.run_attempt }}-read
-          restore-keys: map-v2-latest-
-      - uses: actions/cache/restore@v4
-        with:
-          path: data/ocean.js
-          key: map-v2-ocean-${{ github.run_id }}-${{ github.run_attempt }}-read
-          restore-keys: map-v2-ocean-
-      - name: Assemble website with newest valid snapshots
+          pattern: samples-*
+          path: .daily/${{ env.DAY }}
+          merge-multiple: true
+      - name: Validate and stage both maps
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p _site/assets _site/data
+          python tools/test_pipeline.py >/tmp/test-output
+          python tools/test_daily.py
+          python tools/daily.py publish "$DAY"
+          python tools/daily_check.py "$DAY"
+          mkdir -p _site/assets
           cp index.html style.css map.js flow.js CNAME _site/
           cp assets/world.js assets/ocean-world.js _site/assets/
-          python tools/snapshots.py assemble
       - name: Name this build artifact
         id: artifact
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"

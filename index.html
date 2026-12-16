@@ -7,11 +7,11 @@
   <meta name="description" content="Explore global air and sea surface temperature anomalies, winds and ocean currents using NOAA data.">
   <title>BUDOSTACK | Powered by NOAA</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2310191f'/%3E%3Cg fill='none' stroke='%23a7e4c4' stroke-width='1.2'%3E%3Ccircle cx='16' cy='16' r='12'/%3E%3Cellipse cx='16' cy='16' rx='5.5' ry='12'/%3E%3Cpath d='M4 16h24M7 10h18M7 22h18'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=times1">
+  <link rel="stylesheet" href="style.css?v=daily1">
   <script defer src="assets/world.js"></script>
   <script defer src="data/latest.js"></script>
   <script defer src="flow.js"></script>
-  <script defer src="map.js?v=times1"></script>
+  <script defer src="map.js?v=daily1"></script>
 </head>
 <body>
   <header class="masthead">
@@ -28,7 +28,7 @@
       <header class="intro">
         <div>
           <h1 id="map-title">Global temperature anomaly</h1>
-          <p id="map-description">2-meter air temperature compared with the 1991–2020 average.</p>
+          <p id="map-description">Daily mean 2-meter air temperature compared with the 1991–2020 daily average.</p>
         </div>
         <div class="model">
           <span id="status" role="status"><i></i><span id="status-text">Checking model data</span></span>
@@ -43,12 +43,12 @@
           </div>
           <div class="map-times">
             <div class="time-pair" role="group" aria-label="NOAA data times">
-              <span id="valid-label">Air &amp; wind</span><time id="valid">—</time>
-              <span id="cycle-label">GFS run</span><time id="cycle">—</time>
+              <span id="valid-label">UTC date</span><time id="valid">—</time>
+              <span id="cycle-label">Period</span><time datetime="PT24H">24 hours</time>
             </div>
             <div class="time-pair" role="group" aria-label="Map refresh schedule">
-              <span title="When this map snapshot was generated">Last update</span><time id="last-update">—</time>
-              <span title="Scheduled check for new data. Publication can be delayed.">Next update</span><time id="next-update">—</time>
+              <span title="When both maps were generated">Last update</span><time id="last-update">—</time>
+              <span title="Scheduled check for a complete day. Publication can be delayed.">Next update</span><time id="next-update">—</time>
             </div>
           </div>
         </div>
@@ -64,10 +64,10 @@
           </div>
           <div class="tooltip" id="tooltip" hidden>
             <dl>
-              <dt id="tip-temperature-label">Current temperature</dt><dd id="tip-temperature"></dd>
+              <dt id="tip-temperature-label">Mean temperature</dt><dd id="tip-temperature"></dd>
               <dt>Temperature anomaly</dt><dd id="tip-anomaly"></dd>
               <div id="tip-wind" hidden>
-                <dt id="tip-speed-label">Wind speed</dt><dd id="tip-wind-speed"></dd>
+                <dt id="tip-speed-label">Mean wind speed</dt><dd id="tip-wind-speed"></dd>
                 <dt id="tip-direction-label">Wind toward</dt><dd id="tip-wind-direction"></dd>
               </div>
             </dl>
@@ -97,8 +97,8 @@
       <h2 id="method-title">About the data</h2>
       <div id="atmosphere-method">
         <p>Values are model-based estimates of air temperature 2 meters above land and ocean. Positive values are warmer than the historical average. Negative values are cooler.</p>
-        <p>NOAA NCEP’s Global Forecast System (GFS) supplies 2-meter temperature and 10-meter wind from the same run and valid time. The map uses the available forecast valid closest to current UTC time.</p>
-        <p>BUDOSTACK interpolates NOAA NCEP’s CFSR and CFSv2 historical temperatures onto the GFS grid and averages them for the same calendar date and UTC hour from 1991 through 2020. NOAA NCEI provides the primary archives. NSF NCAR’s Geoscience Data Exchange (GDEX) supplies fallback fields under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+        <p>The daily mean uses 24 hourly NOAA GFS estimates of air temperature at 2 meters and wind at 10 meters, from 00 through 23 UTC. Each hour uses the latest corresponding six-hour model cycle or a short forecast from an earlier cycle.</p>
+        <p>BUDOSTACK interpolates NOAA NCEP’s CFSR and CFSv2 historical temperatures onto the GFS grid and averages them for the same calendar date and UTC hour from 1991 through 2020. The mean of those 24 hourly normals is the daily reference. February 29 uses leap years only. NOAA NCEI provides the primary archives. NSF NCAR’s Geoscience Data Exchange (GDEX) supplies fallback fields under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
         <p class="sources">
           <a href="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25">NOAA NOMADS / GFS 0.25° ↗</a>
           <a href="https://www.ncei.noaa.gov/products/weather-climate-models/climate-forecast-system">NOAA NCEI / CFS archives ↗</a>
@@ -108,7 +108,7 @@
       </div>
       <div id="ocean-method" hidden>
         <p>BUDOSTACK calculates sea surface temperature anomalies from the NOAA NCEI 0.25° daily OISST v2.1 analysis (Huang et al., 2020) and the NOAA Physical Sciences Laboratory daily 1991–2020 SST normals, served by NOAA Fisheries ERDDAP. The February 29 reference averages the February 28 and March 1 normals.</p>
-        <p>Animated trails show the speed and direction of surface currents from NOAA NCEP’s Real-Time Ocean Forecast System (RTOFS), distributed through NOMADS. BUDOSTACK averages the current vectors onto the 0.25° grid. SST and currents have separate valid times. Land and areas without SST data are unshaded.</p>
+        <p>Animated trails show the speed and direction of surface currents from NOAA NCEP’s Real-Time Ocean Forecast System (RTOFS), distributed through NOMADS. BUDOSTACK averages the current vectors onto the 0.25° grid. Currents use 24 hourly samples for the SST date, preferring RTOFS nowcasts with matching forecasts as a fallback. SST is NOAA’s daily analysis. Land and areas without SST data are unshaded.</p>
         <p>Natural Earth’s 1:50m country polygons provide the land fill, coastlines and borders. The coastlines mask the edges of the SST and current layers.</p>
         <p class="sources">
           <a href="https://doi.org/10.25921/RE9P-PT57">NOAA NCEI / OISST v2.1 dataset ↗</a>
@@ -120,6 +120,8 @@
         </p>
       </div>
       <div class="shared-method">
+        <p>Both maps cover the same complete UTC day, from midnight to midnight. The speed readout averages hourly speeds. Direction and particle motion use the mean eastward and northward velocities, so opposing flows can cancel. Cells missing an hourly sample have no daily value for that field.</p>
+        <p>Daily processing starts at 14:00 UTC and retries at 17:00, 20:00 and 23:00 UTC if needed. Both maps advance together after validation. The last update shows when the pair was generated.</p>
         <p>BUDOSTACK is an independent visualization. Both modes use public-domain Natural Earth data and the Miller cylindrical projection. Atmosphere uses the 1:110m country boundaries.</p>
         <p class="sources">
           <a href="https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/">Natural Earth / Country boundaries ↗</a>

@@ -17,4 +17,4 @@ jobs:
         with:
           python-version: '3.12'
       - name: Check both public snapshots and retry once
-        run: python tools/snapshots.py monitor || { sleep 60 && python tools/snapshots.py monitor; }
+        run: python tools/daily_check.py monitor || { sleep 60 && python tools/daily_check.py monitor; }
