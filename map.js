@@ -563,7 +563,22 @@
   }
 
   const stamp = date => `${date.slice(0, 10)} ${date.slice(11, 16)} UTC`;
+  function displayTime(element, value) {
+    if (value) element.dateTime = value;
+    else element.removeAttribute('datetime');
+    element.textContent = value ? stamp(value) : '—';
+  }
+
+  function updateSchedule() {
+    // Match the UTC cron slots in atmosphere.yml and ocean.yml.
+    const interval = (isOcean() ? 3 : 1) * 3600000;
+    const offset = (isOcean() ? 27 : 47) * 60000;
+    const next = (Math.floor((Date.now() - offset) / interval) + 1) * interval + offset;
+    displayTime(document.querySelector('#next-update'), new Date(next).toISOString());
+  }
+
   function updateStatus() {
+    updateSchedule();
     const hour = 60 * 60 * 1000;
     const now = Date.now();
     const age = snapshot ? now - Date.parse(snapshot.valid) : Infinity;
@@ -611,12 +626,11 @@
 
   function showSnapshot() {
     snapshot = mode.snapshot;
-    if (snapshot) validTime.dateTime = snapshot.valid;
-    else validTime.removeAttribute('datetime');
-    validTime.classList.toggle('ocean-valid', isOcean());
-    validTime.textContent = snapshot ? `${isOcean() ? 'SST · ' : ''}${stamp(snapshot.valid)}` : '— UTC';
-    cycle.textContent = snapshot ? (isOcean() ? `Currents ${stamp(snapshot.currentValid)}` : `Run ${stamp(snapshot.run)}`) :
-      isOcean() ? (mode.refreshing ? 'Loading NOAA data' : 'Awaiting NOAA ocean data') : 'Awaiting NOAA data';
+    document.querySelector('#valid-label').textContent = isOcean() ? 'SST' : 'Air & wind';
+    document.querySelector('#cycle-label').textContent = isOcean() ? 'Currents' : 'GFS run';
+    displayTime(validTime, snapshot?.valid);
+    displayTime(cycle, isOcean() ? snapshot?.currentValid : snapshot?.run);
+    displayTime(document.querySelector('#last-update'), snapshot?.updatedAt);
     windOverlay?.refreshField();
     updateWindOverlay();
     scheduleDraw();
@@ -632,7 +646,7 @@
       const previous = layerMode.snapshot;
       if (!previous || previous.valid !== header.valid || previous.run !== header.run ||
           previous.currentValid !== header.currentValid || previous.preliminary !== header.preliminary ||
-          previous.version !== header.version) {
+          previous.updatedAt !== header.updatedAt || previous.version !== header.version) {
         function decode(layer) {
           const field = new Int16Array(count);
           for (let i = 0; i < count; i++) {
@@ -691,6 +705,8 @@
     };
   }
 
+  updateSchedule();
+  setInterval(updateSchedule, 10000);
   atmosphereBoundaries = makeBoundaries(globalThis.budostackWorld);
   scheduleDraw();
   refresh(modes.atmosphere, globalThis.budostackSnapshot);

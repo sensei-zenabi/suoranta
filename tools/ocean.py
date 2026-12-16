@@ -134,6 +134,7 @@ def write_atomic(path, data):
 
 def publish(path, day, current_day, preliminary, sst, normal, east, north):
     header = {
+        "updatedAt": datetime.now(UTC).isoformat(timespec="seconds"),
         "version": 4,
         "valid": f"{day}T00:00:00Z",
         "currentValid": f"{current_day}T00:00:00Z",

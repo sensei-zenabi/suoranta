@@ -418,6 +418,7 @@ def climatology(valid, cache_dir):
 def publish(path, valid, run, surface, normal, east, north):
     path.parent.mkdir(parents=True, exist_ok=True)
     header = {
+        "updatedAt": datetime.now(UTC).isoformat(timespec="seconds"),
         "version": 3,
         "valid": valid.isoformat(),
         "run": run.isoformat(),

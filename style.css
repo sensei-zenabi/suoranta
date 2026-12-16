@@ -34,7 +34,6 @@ h1 { margin: 0; font-size: clamp(2.1rem, 5vw, 4.65rem); line-height: 1; letter-s
 #status i { display: inline-block; vertical-align: 1px; margin-right: 7px; background: #d3b076; border-radius: 50%; width: 7px; height: 7px; }
 #status[data-live="true"] { color: var(--accent); }
 #status[data-live="true"] i { background: var(--accent); box-shadow: 0 0 10px #a7e4c477; }
-.model time { font: .83rem var(--mono); display: block; margin-top: 6px; }
 .map-card { background: var(--panel); border: 1px solid var(--rule); border-radius: 13px; overflow: hidden; }
 .map-toolbar, .map-footer { align-items: center; gap: 16px; padding: 12px 18px; }
 .map-toolbar { display: flex; justify-content: space-between; color: var(--muted); font: .73rem var(--mono); min-height: 46px; }
@@ -82,13 +81,29 @@ canvas.dragging { cursor: grabbing; }
 .sources a { color: var(--accent); text-underline-offset: 3px; }
 .site-footer { display: flex; justify-content: space-between; gap: 15px; border-top: 1px solid var(--rule); padding-block: 19px; color: var(--muted); font-size: .78rem; }
 
+.map-times, .time-pair { display: grid; align-items: baseline; white-space: nowrap; }
+.map-times { grid-template-columns: auto auto; column-gap: 18px; }
+.time-pair { grid-template-columns: auto auto; gap: 6px 12px; }
+.time-pair + .time-pair { padding-left: 18px; border-left: 1px solid var(--rule); }
+.time-pair time { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+#next-update { color: var(--accent); }
+@media (min-width: 1260px) {
+  .map-toolbar { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .map-times { justify-self: end; }
+}
+@media (max-width: 1040px) {
+  .map-toolbar { flex-wrap: wrap; }
+  .map-times { width: 100%; border-top: 1px solid var(--rule); padding-top: 10px; grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 650px) {
+  .map-times { grid-template-columns: 1fr; row-gap: 6px; }
+  .time-pair + .time-pair { border: 0; padding: 0; }
+  .time-pair { grid-template-columns: 1fr auto; column-gap: 4px; }
+
   .shell { width: calc(100% - 28px); }
   .masthead-inner { min-height: 65px; }
   .intro { flex-direction: column; align-items: start; gap: 15px; padding-block: 25px 16px; }
   .model { text-align: left; }
-  .model time { display: inline; margin-left: 6px; }
-  .model .ocean-valid { display: block; margin-left: 0; }
   .map-toolbar, .map-footer { padding-inline: 10px; gap: 9px; }
   .map-toolbar { flex-wrap: wrap; font-size: .66rem; }
   .mode-selector { order: -1; width: 100%; }
