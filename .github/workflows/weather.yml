@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       day: ${{ steps.date.outputs.day }}
+      reuse: ${{ steps.site.outputs.reuse }}
     permissions:
       contents: read
       actions: read
@@ -26,9 +27,14 @@ jobs:
           sparse-checkout: tools
       - run: python3 tools/test_schedule_check.py
       - id: date
+        if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[site-only]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/schedule_check.py weather.yml
+      - name: Reuse published maps
+        id: site
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[site-only]')
+        run: echo "reuse=true" >> "$GITHUB_OUTPUT"
       - name: Already current
         if: steps.date.outputs.reason == 'current'
         run: echo "Already current"
@@ -89,6 +95,7 @@ jobs:
 
   build:
     needs: [target, generate]
+    if: "!cancelled() && needs.target.result == 'success' && (needs.generate.result == 'success' || needs.target.outputs.reuse == 'true')"
     runs-on: ubuntu-latest
     timeout-minutes: 115
     permissions:
@@ -107,12 +114,34 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt
+      - name: Verify the existing published pair for an interface-only deployment
+        if: needs.target.outputs.reuse == 'true'
+        run: |
+          mkdir -p _site/data
+          for file in day.json latest.js ocean.js; do
+            curl -fsSL --retry 3 --max-time 120 "https://www.budostack.com/data/$file?t=$GITHUB_RUN_ID" -o "_site/data/$file"
+          done
+          PYTHONPATH=tools python - <<'PY'
+          import json
+          from pathlib import Path
+          from datetime import datetime
+          from daily_check import inspect
+
+          folder = Path("_site/data")
+          info = json.loads((folder / "day.json").read_text())
+          for key in ("latest", "ocean"):
+            start, updated = inspect(key, (folder / f"{key}.js").read_bytes())
+            if start.date().isoformat() != info["day"] or updated != datetime.fromisoformat(info["updatedAt"]):
+              raise ValueError("Published data changed during download")
+          PY
       - uses: actions/download-artifact@v4
+        if: needs.target.outputs.reuse != 'true'
         with:
           pattern: samples-*
           path: .daily/${{ env.DAY }}
           merge-multiple: true
       - name: Validate and stage both maps
+        if: needs.target.outputs.reuse != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -120,6 +149,8 @@ jobs:
           python tools/test_daily.py
           python tools/daily.py publish "$DAY"
           python tools/daily_check.py "$DAY"
+      - name: Stage site interface
+        run: |
           mkdir -p _site/assets
           cp index.html style.css map.js flow.js CNAME _site/
           cp assets/world.js assets/ocean-world.js _site/assets/
@@ -133,6 +164,7 @@ jobs:
 
   deploy:
     needs: build
+    if: "!cancelled() && needs.build.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
