@@ -27,27 +27,32 @@ def cooling_down(workflow, now):
   return False
 
 
-def needed(workflow, now):
+def decision(workflow, now):
   yesterday = now.date() - timedelta(days=1)
   if workflow == "weather.yml":
     live = json.loads(subprocess.check_output([
       "curl", "-fsSL", "--max-time", "30", "--retry", "2",
       "https://www.budostack.com/data/day.json?t=" + os.environ["GITHUB_RUN_ID"]]))
     if date.fromisoformat(live["day"]) >= yesterday:
-      return False
+      return 'current'
     if now < datetime.fromisoformat(live["updatedAt"]) + timedelta(hours=6):
-      return False
+      return 'success'
   else:
     release = api("releases/tags/cfs-daily-v1")
     names = {asset["name"] for asset in release["assets"]}
     if all(f"daily-{yesterday + timedelta(days=i):%m%d}.npz" in names for i in range(3)):
-      return False
-  return not cooling_down(workflow, now)
+      return 'current'
+  return 'retry' if cooling_down(workflow, now) else 'ready'
+
+
+def needed(workflow, now):
+  return decision(workflow, now) == 'ready'
 
 
 if __name__ == "__main__":
   now = datetime.now(UTC)
-  if os.environ["GITHUB_EVENT_NAME"] != "schedule" or needed(sys.argv[1], now):
-    Path(os.environ["GITHUB_OUTPUT"]).write_text(f"day={now.date() - timedelta(days=1)}\n")
-  else:
-    print("Already current or cooling down. Skipping source downloads.")
+  reason = decision(sys.argv[1], now) if os.environ["GITHUB_EVENT_NAME"] == "schedule" else "ready"
+  with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:
+    print(f"reason={reason}", file=out)
+    if reason == "ready":
+      print(f"day={now.date() - timedelta(days=1)}", file=out)

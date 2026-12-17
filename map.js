@@ -1,4 +1,75 @@
 {
+  const activity = document.querySelector('#activity');
+  const list = document.querySelector('#activity-list');
+  const filter = document.querySelector('#activity-filter');
+  const activityState = document.querySelector('#activity-state');
+  let events = [];
+  let serial = 0;
+  let loading = false;
+  let unavailable = false;
+  let lastShared;
+  const utc = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ');
+
+  function renderActivity() {
+    if (activity.hidden) return;
+    const visible = events.filter(([, id, status]) => {
+      if (filter.value === 'fail') return status === 'FAIL' || status === 'STOP';
+      if (filter.value === 'all') return true;
+      return id.startsWith('tab') === (filter.value === 'local');
+    });
+    const age = lastShared ? 'Last shared event ' + utc(lastShared) + ' UTC' : 'No shared events yet';
+    activityState.textContent = (unavailable ? 'History unavailable · ' : loading ? 'Checking… · ' : '') +
+      age + ' · ' + visible.length + ' shown';
+    const fragment = document.createDocumentFragment();
+    for (const [time, id, status, message] of visible.slice().reverse()) {
+      const row = document.createElement('div');
+      row.append(document.createElement('time'), document.createElement('small'),
+        document.createElement('strong'), document.createElement('span'));
+      row.children[0].dateTime = time;
+      row.children[0].textContent = utc(time);
+      row.children[1].textContent = id.startsWith('tab') ? 'TAB' : 'SHARED';
+      row.children[2].textContent = status;
+      row.children[2].className = status;
+      row.children[3].textContent = message;
+      fragment.append(row);
+    }
+    if (!visible.length) fragment.append(Object.assign(document.createElement('p'), { textContent: 'No matching events.' }));
+    const top = list.scrollTop, height = list.scrollHeight;
+    list.replaceChildren(fragment);
+    list.scrollTop = top ? top + list.scrollHeight - height : 0;
+  }
+
+  function record(message, status = 'OK') {
+    events.push([new Date().toISOString(), 'tab' + ++serial, status, message]);
+    events = events.slice(-1000);
+    renderActivity();
+  }
+
+  async function loadActivity() {
+    if (loading || activity.hidden || document.hidden) return;
+    loading = true;
+    try {
+      const response = await fetch('https://raw.githubusercontent.com/sensei-zenabi/suoranta/map-logs/events.json',
+        { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw Error();
+      const rows = await response.json();
+      if (!Array.isArray(rows) || !rows.every(row => Array.isArray(row) && row.length === 4 &&
+          row.every(v => typeof v === 'string') && Number.isFinite(Date.parse(row[0])))) throw Error();
+      const merged = new Map(events.map(row => [row[1], row]));
+      for (const row of rows) merged.set(row[1], row);
+      events = Array.from(merged.values()).sort((a, b) => Date.parse(a[0]) - Date.parse(b[0])).slice(-1000);
+      lastShared = rows.at(-1)?.[0];
+      unavailable = false;
+    } catch {
+      unavailable = true;
+    } finally {
+      loading = false;
+      record(unavailable ? 'Shared history check failed' : 'Shared history checked', unavailable ? 'FAIL' : 'OK');
+    }
+  }
+  filter.onchange = () => { list.scrollTop = 0; renderActivity(); };
+  setInterval(loadActivity, 60000);
+  record('Page initialized');
   const canvas = document.querySelector('#map');
   const ctx = canvas.getContext('2d');
   const landCanvas = document.querySelector('#ocean-land');
@@ -164,11 +235,12 @@
   } catch (error) {
     console.error(error);
   }
+  record(windOverlay ? 'Flow overlay ready' : 'Flow overlay unavailable', windOverlay ? 'OK' : 'FAIL');
   delete globalThis.createFlowOverlay;
 
   function updateWindOverlay() {
     const available = Boolean(snapshot?.east && windOverlay);
-    const active = available && mode.enabled;
+    const active = available && mode.enabled && activity.hidden;
     const layer = mode.layer;
     windToggle.disabled = !available;
     windToggle.title = windOverlay ? (available ? `Toggle ${layer.toLowerCase()} animation` : `${layer} data unavailable`) :
@@ -181,6 +253,7 @@
 
   windToggle.onclick = () => {
     mode.enabled = !mode.enabled;
+    record(mode.layer + (mode.enabled ? ' overlay enabled' : ' overlay disabled'));
     updateWindOverlay();
   };
 
@@ -460,6 +533,7 @@
   document.querySelector('#reset').onclick = reset;
 
   new ResizeObserver(() => {
+    if (!view.clientWidth) return;
     pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(view.clientWidth * pixelRatio);
     canvas.height = Math.round(view.clientHeight * pixelRatio);
@@ -523,6 +597,7 @@
     } catch (error) {
       console.error(error);
     } finally {
+      record(oceanBoundaries ? 'Ocean boundaries loaded' : 'Ocean boundaries unavailable', oceanBoundaries ? 'OK' : 'FAIL');
       loadingOceanBoundaries = false;
     }
   }
@@ -682,6 +757,7 @@
   let generation;
   async function refresh(layerMode = mode, initialPayload) {
     if (layerMode.refreshing) return;
+    const label = layerMode === modes.ocean ? 'Ocean' : 'Atmosphere';
     layerMode.refreshing = true;
     if (layerMode === mode && !snapshot) showSnapshot();
     try {
@@ -693,6 +769,7 @@
         }
       } catch (error) {
         if (window.location.protocol === 'file:') throw error;
+        record(label + ' initial load failed, retrying', 'FAIL');
         data = await readSnapshot(await fetchSnapshot(layerMode, true), layerMode);
       }
       const { header, grid, count } = data;
@@ -720,9 +797,11 @@
         other.snapshot = undefined;
         generation = header.updatedAt;
       }
+      record(label + ' map loaded and validated for ' + header.valid.slice(0, 10));
       layerMode.failed = false;
     } catch (error) {
       console.error(error);
+      record(label + ' map load or validation failed', 'FAIL');
       layerMode.failed = true;
     } finally {
       layerMode.refreshing = false;
@@ -735,8 +814,20 @@
 
   for (const button of modeButtons) {
     button.onclick = () => {
-      if (modes[button.value] === mode) return;
+      const logs = button.value === 'logs';
+      document.querySelector('main').classList.toggle('show-logs', logs);
+      activity.hidden = !logs;
+      if (logs) {
+        for (const option of modeButtons) option.setAttribute('aria-pressed', option === button);
+        document.querySelector('#map-title').textContent = 'Update history';
+        document.querySelector('#map-description').textContent = 'Shared map updates and checks from this browser tab.';
+        windOverlay?.setEnabled(false);
+        loadActivity();
+        renderActivity();
+        return;
+      }
       mode = modes[button.value];
+      record((isOcean() ? 'Ocean' : 'Atmosphere') + ' view selected');
       const ocean = isOcean();
       for (const option of modeButtons) option.setAttribute('aria-pressed', option === button);
       document.querySelector('#map-title').textContent = mode.title;
@@ -767,6 +858,7 @@
   updateSchedule();
   setInterval(updateSchedule, 10000);
   atmosphereBoundaries = makeBoundaries(globalThis.budostackWorld);
+  record(atmosphereBoundaries ? 'World boundaries loaded' : 'World boundaries unavailable', atmosphereBoundaries ? 'OK' : 'FAIL');
   scheduleDraw();
   refresh(modes.atmosphere, globalThis.budostackSnapshot);
   delete globalThis.budostackWorld;
@@ -779,6 +871,8 @@
         const response = await fetch('data/day.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error('Publication check failed');
         const latest = await response.json();
+        if (!Number.isFinite(Date.parse(latest.updatedAt))) throw Error();
+        record(Date.parse(latest.updatedAt) > Date.parse(generation) ? 'New publication detected' : 'Publication checked · no newer maps');
         if (Date.parse(latest.updatedAt) > Date.parse(generation)) {
           generation = latest.updatedAt;
           modes.atmosphere.snapshot = modes.ocean.snapshot = undefined;
@@ -788,6 +882,7 @@
         if (!mode.snapshot || mode.failed) return refresh();
         mode.failed = false;
       } catch {
+        record('Publication check failed', 'FAIL');
         mode.failed = true;
       }
       updateStatus();

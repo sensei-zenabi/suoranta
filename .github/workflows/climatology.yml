@@ -30,6 +30,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/schedule_check.py climatology.yml
+      - name: Already current
+        if: steps.date.outputs.reason == 'current'
+        run: echo "Already current"
+      - name: Success cooldown
+        if: steps.date.outputs.reason == 'success'
+        run: echo "Success cooldown"
+      - name: Download cooldown
+        if: steps.date.outputs.reason == 'retry'
+        run: echo "Download cooldown"
+      - name: Update requested
+        if: steps.date.outputs.reason == 'ready'
+        run: echo "Update requested"
 
   generate:
     needs: target

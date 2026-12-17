@@ -1,0 +1,45 @@
+name: Record map activity
+on:
+  workflow_run:
+    workflows: [Publish synchronized daily maps, Prepare daily normals, Check live map freshness]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  record:
+    if: github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: tools
+      - name: Append completed stages to the public history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for wait in 1 3 6 10 15; do
+            parent=$(git ls-remote origin refs/heads/map-logs | cut -f1)
+            args=()
+            if [[ -n "$parent" ]]; then
+              git fetch --depth=1 origin refs/heads/map-logs
+              git show FETCH_HEAD:events.json > "$RUNNER_TEMP/history.json"
+              args=(-p FETCH_HEAD)
+            else
+              echo '[]' > "$RUNNER_TEMP/history.json"
+            fi
+            python3 tools/activity.py
+            blob=$(git hash-object -w "$RUNNER_TEMP/history.json")
+            tree=$(printf '100644 blob %s\tevents.json\n' "$blob" | git mktree)
+            commit=$(git commit-tree "$tree" "${args[@]}" -m 'Update map activity')
+            if git push origin "$commit:refs/heads/map-logs"; then exit 0; fi
+            sleep "$wait"
+          done
+          exit 1

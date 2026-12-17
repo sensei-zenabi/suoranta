@@ -125,3 +125,22 @@ canvas.dragging { cursor: grabbing; }
   .time-pair { white-space: normal; }
   .time-pair time { white-space: nowrap; }
 }
+
+.show-logs :is(.viewport, .map-footer, .map-times, .map-source-block, .model, .map-note, .methodology) { display: none; }
+.show-logs .map-toolbar { display: flex; justify-content: center; }
+#activity { color: var(--muted); font: .8rem/1.55 var(--mono); }
+.activity-head, #activity p { padding: 12px 16px; margin: 0; }
+.activity-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+#activity select { font: inherit; padding: 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); color: var(--text); }
+#activity-list { height: clamp(310px, 55vh, 660px); overflow: auto; background: var(--bg); border-block: 1px solid var(--rule); }
+#activity-list > div { display: grid; grid-template-columns: 21ch 8ch 5ch 1fr; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--rule); }
+#activity-list strong { color: var(--accent); }
+#activity-list .FAIL { color: #ff998b; }
+#activity-list .STOP { color: #f3cb81; }
+#activity-list span { color: var(--text); }
+@media (max-width: 700px) {
+  #activity-list > div { grid-template-columns: 1fr auto auto; padding: 9px 10px; gap: 3px 8px; }
+  #activity-list span { grid-column: 1 / -1; }
+  #activity { font-size: .73rem; }
+  .mode-selector button { padding-inline: 5px; }
+}
