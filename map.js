@@ -108,7 +108,8 @@
   const output = document.querySelector('#inspection');
   const status = document.querySelector('#status');
   const statusText = document.querySelector('#status-text');
-  const validTime = document.querySelector('#valid');
+  const periodStart = document.querySelector('#period-start');
+  const periodEnd = document.querySelector('#period-end');
   const points = new Map();
   const worldWidth = 1440;
   const gridRows = 721;
@@ -654,10 +655,10 @@
   }
 
   const stamp = date => `${date.slice(0, 10)} ${date.slice(11, 16)} UTC`;
-  function displayTime(element, value) {
+  function displayTime(element, value, format = stamp) {
     if (value) element.dateTime = value;
     else element.removeAttribute('datetime');
-    element.textContent = value ? stamp(value) : '—';
+    element.textContent = value ? format(value) : '—';
   }
 
   function updateSchedule() {
@@ -744,9 +745,9 @@
       `${mean >= 0.005 ? '+' : mean <= -0.005 ? '−' : ''}${Math.abs(mean).toFixed(2)} °C`;
     label.title = isOcean() ? 'Area-weighted daily SST anomaly over valid ocean cells' :
       'Area-weighted daily air temperature anomaly over land and ocean';
-    validTime.textContent = snapshot?.valid.slice(0, 10) ?? '—';
-    if (snapshot) validTime.dateTime = snapshot.valid.slice(0, 10);
-    else validTime.removeAttribute('datetime');
+    const periodStamp = value => utc(value).slice(0, 16);
+    displayTime(periodStart, snapshot?.valid, periodStamp);
+    displayTime(periodEnd, snapshot?.end, periodStamp);
     displayTime(document.querySelector('#last-update'), snapshot?.retrievedAt);
     windOverlay?.refreshField();
     updateWindOverlay();
