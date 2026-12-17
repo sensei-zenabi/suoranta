@@ -20,7 +20,7 @@
         <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26M6 9h20M6 23h20"/></svg>
         <span><strong>BUDOSTACK</strong><small>Powered by NOAA</small></span>
       </a>
-      <a class="nav-link" href="#methodology">Methodology <span aria-hidden="true">↘</span></a>
+      <a class="nav-link" href="#methodology">About the data <span aria-hidden="true">↘</span></a>
     </div>
   </header>
   <main class="shell">
@@ -108,38 +108,35 @@
     <section class="methodology" id="methodology" aria-labelledby="method-title">
       <h2 id="method-title">About the data</h2>
       <div id="atmosphere-method">
-        <p>Values are model-based estimates of air temperature 2 meters above land and ocean. Positive values are warmer than the historical average. Negative values are cooler.</p>
-        <p>The daily mean uses 24 hourly NOAA GFS estimates of air temperature at 2 meters and wind at 10 meters, from 00 through 23 UTC. Each hour uses the latest corresponding six-hour model cycle or a short forecast from an earlier cycle.</p>
-        <p>BUDOSTACK interpolates NOAA NCEP’s CFSR and CFSv2 historical temperatures onto the GFS grid and averages them for the same calendar date and UTC hour from 1991 through 2020. The mean of those 24 hourly normals is the daily reference. February 29 uses leap years only. NOAA NCEI provides the primary archives. NSF NCAR’s Geoscience Data Exchange (GDEX) supplies fallback fields under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+        <p><strong>Air temperature.</strong> The map shows daily temperature anomalies 2 meters above land and ocean for the selected UTC date. An anomaly of +2 °C means the daily mean was 2 °C above the 1991–2020 average for that location and calendar date.</p>
+        <p><strong>Daily estimates.</strong> NOAA’s Global Forecast System (GFS) provides 24 hourly estimates of air temperature and wind for each day. The historical reference uses NOAA’s CFSR and CFSv2 temperatures on the same 0.25° grid. The 29 February reference uses leap years only.</p>
+        <p><strong>Wind.</strong> Trails show the average flow 10 meters above the surface. The speed readout averages hourly speeds. Winds that reverse direction can produce little net movement even when speeds are high.</p>
+        <p><strong>Global mean.</strong> The calculation includes valid cells over land and ocean. Each cell contributes in proportion to its surface area, regardless of zoom.</p>
+        <p><strong>Sources and references</strong></p>
         <p class="sources">
-          <a href="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25">NOAA NOMADS / GFS 0.25° ↗</a>
-          <a href="https://www.ncei.noaa.gov/products/weather-climate-models/climate-forecast-system">NOAA NCEI / CFS archives ↗</a>
-          <a href="https://doi.org/10.5065/D6513W89">NSF NCAR GDEX / CFSR hourly data ↗</a>
-          <a href="https://doi.org/10.5065/D6N877VB">NSF NCAR GDEX / CFSv2 hourly data ↗</a>
+          <a href="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25">NOAA GFS ↗</a>
+          <a href="https://www.ncei.noaa.gov/products/weather-climate-models/climate-forecast-system">NOAA climate archives ↗</a>
+          <a href="https://doi.org/10.5065/D6513W89">NSF NCAR CFSR ↗</a>
+          <a href="https://doi.org/10.5065/D6N877VB">NSF NCAR CFSv2 ↗</a>
+          <a href="https://creativecommons.org/licenses/by/4.0/">NCAR data licence (CC BY 4.0) ↗</a>
+          <a href="https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/">Natural Earth boundaries ↗</a>
+          <a href="https://www.weather.gov/disclaimer">NOAA terms of use ↗</a>
         </p>
       </div>
       <div id="ocean-method" hidden>
-        <p>BUDOSTACK calculates sea surface temperature anomalies from the NOAA NCEI 0.25° daily OISST v2.1 analysis (Huang et al., 2020) and the NOAA Physical Sciences Laboratory daily 1991–2020 SST normals, served by NOAA Fisheries ERDDAP. The February 29 reference averages the February 28 and March 1 normals.</p>
-        <p>Animated trails show the speed and direction of surface currents from NOAA NCEP’s Real-Time Ocean Forecast System (RTOFS), distributed through NOMADS. BUDOSTACK averages the current vectors onto the 0.25° grid. Currents use 24 hourly samples for the SST date, preferring RTOFS nowcasts with matching forecasts as a fallback. SST is NOAA’s daily analysis. Land and areas without SST data are unshaded.</p>
-        <p>Natural Earth’s 1:50m country polygons provide the land fill, coastlines and borders. The coastlines mask the edges of the SST and current layers.</p>
+        <p><strong>Sea surface temperature.</strong> The map compares NOAA’s daily sea surface temperature analysis (OISST v2.1) with the 1991–2020 average for the same location and calendar date. An anomaly of −2 °C means the surface was 2 °C cooler than average.</p>
+        <p><strong>Daily reference.</strong> NOAA’s Physical Sciences Laboratory provides daily averages on a 0.25° grid. The 29 February reference is the mean of 28 February and 1 March. NOAA may revise preliminary temperatures.</p>
+        <p><strong>Surface currents.</strong> Trails show the average flow from 24 hourly estimates from NOAA’s Real-Time Ocean Forecast System (RTOFS) for the selected UTC day. The speed readout averages hourly speeds. Reversing currents can produce little net movement even when speeds are high.</p>
+        <p><strong>Global mean.</strong> Only ocean cells with valid temperatures contribute to the calculation. Land and areas without data are unshaded. Each cell contributes in proportion to its surface area, regardless of zoom.</p>
+        <p><strong>Sources and references</strong></p>
         <p class="sources">
-          <a href="https://doi.org/10.25921/RE9P-PT57">NOAA NCEI / OISST v2.1 dataset ↗</a>
-          <a href="https://doi.org/10.1175/JCLI-D-20-0166.1">Huang et al. / OISST v2.1 reference ↗</a>
-          <a href="https://psl.noaa.gov/data/gridded/data.noaa.oisst.v2.highres.html">NOAA PSL / SST normals ↗</a>
-          <a href="https://comet.nefsc.noaa.gov/erddap/info/noaa_psl_4e02_3713_6583/index.html">NOAA Fisheries ERDDAP / Daily 1991–2020 SST normals ↗</a>
-          <a href="https://www.nco.ncep.noaa.gov/pmb/products/rtofs/">NOAA NCEP / RTOFS surface products ↗</a>
-          <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/">Natural Earth / 1:50m country boundaries ↗</a>
-        </p>
-      </div>
-      <div class="shared-method">
-        <p>The global mean anomaly weights each valid grid cell by its surface area. Atmosphere covers air over land and ocean. Ocean covers only cells with valid sea surface temperature anomalies. Both use the full daily grid relative to 1991–2020, regardless of zoom or color scale. Positive values indicate warmer conditions and negative values indicate cooler conditions.</p>
-        <p>Both maps cover the same complete UTC day, from midnight to midnight. The speed readout averages hourly speeds. Direction and particle motion use the mean eastward and northward velocities, so opposing flows can cancel. Cells missing an hourly sample have no daily value for that field.</p>
-        <p>UTC date identifies the day shown. Data last retrieved shows when BUDOSTACK received the final required NOAA field for this map. The two maps can have different retrieval times and are published together after validation.</p>
-        <p>BUDOSTACK schedules checks at 7, 22, 37 and 52 minutes past each hour UTC. The next eligible check is the first slot when a new full UTC day is available and the published maps are at least 6 hours old. GitHub may delay or skip runs. After a failed download, automatic retries wait at least an hour.</p>
-        <p>BUDOSTACK is an independent visualization. Both modes use public-domain Natural Earth data and the Miller cylindrical projection. Atmosphere uses the 1:110m country boundaries.</p>
-        <p class="sources">
-          <a href="https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/">Natural Earth / Country boundaries ↗</a>
-          <a href="https://www.weather.gov/disclaimer">NOAA NWS / Data-use terms ↗</a>
+          <a href="https://doi.org/10.25921/RE9P-PT57">NOAA OISST v2.1 ↗</a>
+          <a href="https://doi.org/10.1175/JCLI-D-20-0166.1">Huang et al. (2020) ↗</a>
+          <a href="https://psl.noaa.gov/data/gridded/data.noaa.oisst.v2.highres.html">NOAA PSL ↗</a>
+          <a href="https://comet.nefsc.noaa.gov/erddap/info/noaa_psl_4e02_3713_6583/index.html">1991–2020 daily normals ↗</a>
+          <a href="https://www.nco.ncep.noaa.gov/pmb/products/rtofs/">NOAA RTOFS ↗</a>
+          <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/">Natural Earth coastlines ↗</a>
+          <a href="https://www.weather.gov/disclaimer">NOAA terms of use ↗</a>
         </p>
       </div>
     </section>
