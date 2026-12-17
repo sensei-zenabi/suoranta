@@ -587,13 +587,17 @@
 
   function updateSchedule() {
     const now = new Date();
-    const yesterday = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
-    const next = new Date(now);
-    const pending = !snapshot?.valid.startsWith(yesterday);
-    const slot = pending && [14, 17, 20, 23].find(hour => hour > now.getUTCHours());
-    if (!slot) next.setUTCDate(next.getUTCDate() + 1);
-    next.setUTCHours(slot || 14, 0, 0, 0);
-    displayTime(document.querySelector('#next-update'), next.toISOString());
+    const element = document.querySelector('#next-update');
+    if (!snapshot) return displayTime(element, null);
+    const hour = 3600000;
+    const earliest = Math.max(now.getTime() + 1,
+      Date.parse(snapshot.updatedAt) + 12 * hour,
+      Date.parse(snapshot.valid) + 48 * hour);
+    // UTC cron slots at :13 and :43.
+    const offset = 13 * 60000;
+    const interval = 30 * 60000;
+    const next = offset + Math.ceil((earliest - offset) / interval) * interval;
+    displayTime(element, new Date(next).toISOString());
   }
 
   function updateStatus() {

@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '0 14,17,20,23 * * *'
+    - cron: '13,43 * * *'
 permissions: {}
 concurrency:
   group: weather-pages
@@ -22,8 +22,26 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           day=$(date -u -d yesterday +%F)
-          if [[ "$EVENT" == schedule ]] && curl --max-time 30 -fsSL "https://www.budostack.com/data/day.json?t=$GITHUB_RUN_ID" | jq -e --arg day "$day" '.day == $day'; then
-            echo "Both maps already published for $day"
+          if [[ "$EVENT" == schedule ]]; then
+            curl --fail --silent --show-error --location --max-time 30 --retry 2 \
+              "https://www.budostack.com/data/day.json?t=$GITHUB_RUN_ID" -o live.json
+            python3 - "$day" <<'PY'
+          import json, sys
+          from datetime import date, datetime, timedelta, timezone
+          from pathlib import Path
+          import os
+
+          live = json.loads(Path("live.json").read_text())
+          updated = datetime.fromisoformat(live["updatedAt"])
+          now = datetime.now(timezone.utc)
+          if date.fromisoformat(live["day"]) >= date.fromisoformat(sys.argv[1]):
+            print("Both maps are current")
+          elif now < updated + timedelta(hours=12):
+            print("Within 12 hours of the last published generation")
+          else:
+            with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"day={sys.argv[1]}", file=output)
+          PY
           else
             echo "day=$day" >> "$GITHUB_OUTPUT"
           fi
