@@ -51,7 +51,7 @@
             </div>
             <div class="time-pair" role="group" aria-label="Map refresh schedule">
               <span title="When the last required NOAA field for this map was successfully retrieved">Data last retrieved</span><time id="last-update">—</time>
-              <span title="Scheduled UTC time for the next retrieval attempt. It may start late.">Next scheduled attempt</span><time id="next-update">—</time>
+              <span title="Earliest scheduled UTC check for new data. Retries may wait longer.">Next eligible check</span><time id="next-update">—</time>
             </div>
           </div>
         </div>
@@ -126,7 +126,7 @@
         <p>The global mean anomaly weights each valid grid cell by its surface area. Atmosphere covers air over land and ocean. Ocean covers only cells with valid sea surface temperature anomalies. Both use the full daily grid relative to 1991–2020, regardless of zoom or color scale. Positive values indicate warmer conditions and negative values indicate cooler conditions.</p>
         <p>Both maps cover the same complete UTC day, from midnight to midnight. The speed readout averages hourly speeds. Direction and particle motion use the mean eastward and northward velocities, so opposing flows can cancel. Cells missing an hourly sample have no daily value for that field.</p>
         <p>UTC date identifies the day shown. Data last retrieved shows when BUDOSTACK received the final required NOAA field for this map. The two maps can have different retrieval times and are published together after validation.</p>
-        <p>BUDOSTACK schedules checks at 13 and 43 minutes past each hour UTC. The next scheduled attempt is the first slot when a new full UTC day is available and the published maps are at least 12 hours old. GitHub may delay or skip runs. Missing data is retried at later checks.</p>
+        <p>BUDOSTACK schedules checks at 7, 22, 37 and 52 minutes past each hour UTC. The next eligible check is the first slot when a new full UTC day is available and the published maps are at least 6 hours old. GitHub may delay or skip runs. After a failed download, automatic retries wait at least an hour.</p>
         <p>BUDOSTACK is an independent visualization. Both modes use public-domain Natural Earth data and the Miller cylindrical projection. Atmosphere uses the 1:110m country boundaries.</p>
         <p class="sources">
           <a href="https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/">Natural Earth / Country boundaries ↗</a>

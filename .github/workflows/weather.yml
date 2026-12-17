@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '13,43 * * *'
+    - cron: '7,22,37,52 * * *'
 permissions: {}
 concurrency:
   group: weather-pages
@@ -16,35 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       day: ${{ steps.date.outputs.day }}
+    permissions:
+      contents: read
+      actions: read
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: python3 tools/test_schedule_check.py
       - id: date
         env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          day=$(date -u -d yesterday +%F)
-          if [[ "$EVENT" == schedule ]]; then
-            curl --fail --silent --show-error --location --max-time 30 --retry 2 \
-              "https://www.budostack.com/data/day.json?t=$GITHUB_RUN_ID" -o live.json
-            python3 - "$day" <<'PY'
-          import json, sys
-          from datetime import date, datetime, timedelta, timezone
-          from pathlib import Path
-          import os
-
-          live = json.loads(Path("live.json").read_text())
-          updated = datetime.fromisoformat(live["updatedAt"])
-          now = datetime.now(timezone.utc)
-          if date.fromisoformat(live["day"]) >= date.fromisoformat(sys.argv[1]):
-            print("Both maps are current")
-          elif now < updated + timedelta(hours=12):
-            print("Within 12 hours of the last published generation")
-          else:
-            with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              print(f"day={sys.argv[1]}", file=output)
-          PY
-          else
-            echo "day=$day" >> "$GITHUB_OUTPUT"
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/schedule_check.py weather.yml
 
   generate:
     needs: target
@@ -74,7 +58,8 @@ jobs:
           path: .daily/${{ env.DAY }}/${{ env.LAYER }}.npz
           key: samples-${{ matrix.layer == 'air' && 'v2' || 'v1' }}-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: samples-${{ matrix.layer == 'air' && 'v2' || 'v1' }}-${{ env.DAY }}-${{ env.LAYER }}-
-      - run: timeout 55m python -u tools/daily.py "$LAYER" "$DAY"
+      - name: Retrieve source data
+        run: timeout 55m python -u tools/daily.py "$LAYER" "$DAY"
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/cache/save@v4

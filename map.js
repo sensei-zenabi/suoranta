@@ -591,11 +591,11 @@
     if (!snapshot) return displayTime(element, null);
     const hour = 3600000;
     const earliest = Math.max(now.getTime() + 1,
-      Date.parse(snapshot.updatedAt) + 12 * hour,
+      Date.parse(snapshot.updatedAt) + 6 * hour,
       Date.parse(snapshot.valid) + 48 * hour);
-    // UTC cron slots at :13 and :43.
-    const offset = 13 * 60000;
-    const interval = 30 * 60000;
+    // UTC cron slots at :07, :22, :37 and :52.
+    const offset = 7 * 60000;
+    const interval = 15 * 60000;
     const next = offset + Math.ceil((earliest - offset) / interval) * interval;
     displayTime(element, new Date(next).toISOString());
   }
