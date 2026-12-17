@@ -20,9 +20,11 @@ def inspect(key, raw):
   info = json.loads(header)
   rows = 720 if sea else 721
   start, end, updated = (datetime.fromisoformat(info[k]) for k in ("valid", "end", "updatedAt"))
+  retrieved = datetime.fromisoformat(info["retrievedAt"])
   if ((info["version"], info["width"], info["height"], info["hours"]) != (6 if sea else 5, 1440, rows, 24)
       or len(body) != 1440 * rows * 10 or start.time() != datetime.min.time()
       or any(t.utcoffset() != timedelta(0) for t in (start, end, updated))
+      or retrieved.utcoffset() != timedelta(0) or not end <= retrieved <= updated
       or end - start != timedelta(days=1) or not end <= updated <= datetime.now(UTC) + timedelta(minutes=5)):
     raise ValueError(f"Invalid daily {key} grids")
   return start, updated

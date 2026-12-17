@@ -587,14 +587,12 @@
 
   function updateSchedule() {
     const now = new Date();
-    const next = new Date(now);
-    next.setUTCHours(14, 0, 0, 0);
     const yesterday = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
-    if (snapshot?.valid.startsWith(yesterday)) next.setUTCDate(next.getUTCDate() + 1);
-    else if (next <= now) {
-      while (next <= now && next.getUTCHours() < 23) next.setUTCHours(next.getUTCHours() + 3);
-      if (next <= now) next.setUTCHours(38);
-    }
+    const next = new Date(now);
+    const pending = !snapshot?.valid.startsWith(yesterday);
+    const slot = pending && [14, 17, 20, 23].find(hour => hour > now.getUTCHours());
+    if (!slot) next.setUTCDate(next.getUTCDate() + 1);
+    next.setUTCHours(slot || 14, 0, 0, 0);
     displayTime(document.querySelector('#next-update'), next.toISOString());
   }
 
@@ -670,7 +668,7 @@
     validTime.textContent = snapshot?.valid.slice(0, 10) ?? '—';
     if (snapshot) validTime.dateTime = snapshot.valid.slice(0, 10);
     else validTime.removeAttribute('datetime');
-    displayTime(document.querySelector('#last-update'), snapshot?.updatedAt);
+    displayTime(document.querySelector('#last-update'), snapshot?.retrievedAt);
     windOverlay?.refreshField();
     updateWindOverlay();
     scheduleDraw();

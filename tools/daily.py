@@ -69,6 +69,7 @@ def average(day, reader, path):
     stamp = midnight(day) + hour * HOUR
     print(f"{reader.__name__} {stamp}", flush=True)
     *temperature, east, north = reader(stamp)
+    retrieved = datetime.now(UTC).isoformat(timespec="seconds")
     sample = np.stack([*temperature, east, north, np.hypot(east, north)])
     if not np.isfinite(sample).any(axis=(1, 2)).all():
       raise ValueError(f"Missing field at {stamp}")
@@ -77,7 +78,7 @@ def average(day, reader, path):
     total += sample
     tmp = path.with_suffix(".tmp")
     with tmp.open("wb") as stream:
-      np.savez(stream, day=str(day), count=hour + 1, total=total)
+      np.savez(stream, day=str(day), count=hour + 1, total=total, retrievedAt=retrieved)
     tmp.replace(path)
   # A masked sample keeps that cell masked for the entire day.
   return total / 24
@@ -91,24 +92,27 @@ def build(layer, day):
   if layer == "air":
     average(day, air_hour, path)
   else:
-    current = average(day, sea_hour, path)
+    average(day, sea_hour, path)
     sst_day, sst, preliminary = ocean.latest_sst(midnight(day))
     if sst_day != day:
       raise RuntimeError(f"Waiting for OISST for {day}, received {sst_day}")
+    retrieved = datetime.now(UTC).isoformat(timespec="seconds")
     tag, key = pipeline.asset(day, True)
     if key in pipeline.assets(tag, True):
       normal = pipeline.download(tag, key, True)
     else:
       normal = ocean.daily_normal(day)
       pipeline.upload(tag, key, normal)
-    np.savez(folder / "sst.npz", day=str(day), preliminary=preliminary, sst=sst, normal=normal)
+    np.savez(folder / "sst.npz", day=str(day), retrievedAt=retrieved, preliminary=preliminary, sst=sst, normal=normal)
 
 
-def encode(sea, day, updated, grids, preliminary=False):
+def encode(sea, day, updated, grids, preliminary=False, *, retrieved):
+  if not midnight(day) + 24 * HOUR <= datetime.fromisoformat(retrieved) <= datetime.fromisoformat(updated):
+    raise ValueError("Invalid source retrieval time")
   rows = 720 if sea else 721
   meta = dict(version=6 if sea else 5, valid=f"{day}T00:00:00Z",
               end=f"{day+timedelta(days=1)}T00:00:00Z", hours=24,
-              updatedAt=updated, width=1440, height=rows, preliminary=bool(preliminary))
+              updatedAt=updated, retrievedAt=retrieved, width=1440, height=rows, preliminary=bool(preliminary))
   scale = 1000 if sea else 100
   values = np.rint(np.stack(grids) * np.array([100, 100, scale, scale, scale])[:, None, None])
   good = np.isfinite(values)
@@ -140,12 +144,15 @@ def publish(day):
   temp, u, v, speed = average(day, complete, folder / "air.npz")
   currents = average(day, complete, folder / "sea.npz")
   updated = datetime.now(UTC).isoformat(timespec="seconds")
-  air = encode(False, day, updated, (temp - normal, temp - 273.15, u, v, speed))
+  with np.load(folder / "air.npz", allow_pickle=False) as data:
+    air = encode(False, day, updated, (temp - normal, temp - 273.15, u, v, speed),
+                 retrieved=str(data["retrievedAt"]))
   with np.load(folder / "sst.npz", allow_pickle=False) as data:
     if str(data["day"]) != str(day):
       raise ValueError("Mismatched SST")
     sea = encode(True, day, updated,
-                 (data["sst"] - data["normal"], data["sst"], *currents), data["preliminary"])
+                 (data["sst"] - data["normal"], data["sst"], *currents), data["preliminary"],
+                 retrieved=str(data["retrievedAt"]))
   Path("_site/data").mkdir(parents=True, exist_ok=True)
   Path("_site/data/day.json").write_text(json.dumps({"day": str(day), "updatedAt": updated}))
   for key, blob in (("latest", air), ("ocean", sea)):

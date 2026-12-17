@@ -54,8 +54,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: .daily/${{ env.DAY }}/${{ env.LAYER }}.npz
-          key: samples-v1-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: samples-v1-${{ env.DAY }}-${{ env.LAYER }}-
+          key: samples-${{ matrix.layer == 'air' && 'v2' || 'v1' }}-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: samples-${{ matrix.layer == 'air' && 'v2' || 'v1' }}-${{ env.DAY }}-${{ env.LAYER }}-
       - run: timeout 55m python -u tools/daily.py "$LAYER" "$DAY"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,7 +63,7 @@ jobs:
         if: always() && !cancelled()
         with:
           path: .daily/${{ env.DAY }}/${{ env.LAYER }}.npz
-          key: samples-v1-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: samples-${{ matrix.layer == 'air' && 'v2' || 'v1' }}-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         with:
           name: samples-${{ env.LAYER }}

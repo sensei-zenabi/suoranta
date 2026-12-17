@@ -93,12 +93,12 @@ canvas.dragging { cursor: grabbing; }
   .map-toolbar { display: grid; grid-template-columns: 1fr auto 1fr; }
   .map-times { justify-self: end; }
 }
-@media (max-width: 1040px) {
+@media (max-width: 1110px) {
   .map-toolbar { flex-wrap: wrap; }
-  .map-times { width: 100%; border-top: 1px solid var(--rule); padding-top: 10px; grid-template-columns: 1fr 1fr; }
+  .map-times { width: 100%; border-top: 1px solid var(--rule); padding-top: 10px; grid-template-columns: auto auto; justify-content: space-between; }
 }
 @media (max-width: 650px) {
-  .map-times { grid-template-columns: 1fr; row-gap: 6px; }
+  .map-times { grid-template-columns: 1fr; row-gap: 6px; justify-content: stretch; }
   .time-pair + .time-pair { border: 0; padding: 0; }
   .time-pair { grid-template-columns: 1fr auto; column-gap: 4px; }
 
@@ -115,4 +115,13 @@ canvas.dragging { cursor: grabbing; }
   .viewport { height: auto; aspect-ratio: 1.36; }
   .methodology { grid-template-columns: 1fr; gap: 8px; }
   .shared-method { grid-column: 1; }
+}
+
+@media (min-width: 651px) and (max-width: 730px) {
+  .map-times { font-size: .68rem; column-gap: 10px; }
+  .time-pair + .time-pair { padding-left: 10px; }
+}
+@media (max-width: 340px) {
+  .time-pair { white-space: normal; }
+  .time-pair time { white-space: nowrap; }
 }

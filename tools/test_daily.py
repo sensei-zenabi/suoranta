@@ -27,7 +27,11 @@ class DailyTests(unittest.TestCase):
       result = daily.average(DAY, hourly, path)
       self.assertEqual([x for x in seen if x is not None], list(range(24)))
       np.testing.assert_array_equal(result[:, 0, 0], [11.5, 0, 0, 3])
+      with np.load(path) as checkpoint:
+        retrieved = str(checkpoint["retrievedAt"])
       np.testing.assert_array_equal(daily.average(DAY, hourly, path), result)
+      with np.load(path) as checkpoint:
+        self.assertEqual(str(checkpoint["retrievedAt"]), retrieved)
       with self.assertRaises(ValueError):
         daily.average(DAY + timedelta(days=1), hourly, path)
 
@@ -41,11 +45,11 @@ class DailyTests(unittest.TestCase):
 
   def test_pair(self):
     now = datetime.now(UTC).isoformat()
-    air = daily.encode(False, DAY, now, [np.ones((721,1440))] * 5)
-    sea = daily.encode(True, DAY, now, [np.ones((720,1440))] * 5)
+    air = daily.encode(False, DAY, now, [np.ones((721,1440))] * 5, retrieved=now)
+    sea = daily.encode(True, DAY, now, [np.ones((720,1440))] * 5, retrieved=now)
     pair = dict(latest=air, ocean=sea)
     self.assertEqual(daily_check.validate(pair.get).date(), DAY)
-    pair["ocean"] = daily.encode(True, DAY + timedelta(days=1), now, [np.ones((720,1440))] * 5)
+    pair["ocean"] = daily.encode(True, DAY + timedelta(days=1), now, [np.ones((720,1440))] * 5, retrieved=now)
     with self.assertRaises(ValueError):
       daily_check.validate(pair.get)
     with self.assertRaises(ValueError):
