@@ -37,10 +37,10 @@ def read(key):
 
 def validate(get):
   air, sea = [inspect(key, get(key)) for key in ("latest", "ocean")]
-  if air != sea:
-    raise ValueError("Mixed dates or generation times")
-  print("Daily pair:", *air)
-  return air[0]
+  if air[1] != sea[1]:
+    raise ValueError("Mixed deployments")
+  print("Atmosphere:", *air, "Ocean:", *sea)
+  return min(air[0], sea[0])
 
 
 if __name__ == "__main__":
@@ -49,5 +49,6 @@ if __name__ == "__main__":
       raise RuntimeError("Daily maps overdue")
   else:
     day = validate(lambda key: Path(f"_site/data/{key}.js").read_bytes())
-    if day.date().isoformat() != sys.argv[1]:
+    if max(inspect(k, Path(f"_site/data/{k}.js").read_bytes())[0] for k in ("latest", "ocean")).date().isoformat() != sys.argv[1]:
       raise ValueError("Unexpected UTC day")
+

@@ -18,6 +18,19 @@ class ScheduleTests(unittest.TestCase):
       self.assertEqual(check.needed("weather.yml", self.now), expected)
 
   @patch("schedule_check.api")
+  @patch.dict("os.environ", GITHUB_RUN_ID="1")
+  @patch("schedule_check.subprocess.check_output")
+  def test_independent_retry(self, fetch, api):
+    api.return_value = {"workflow_runs": []}
+    for a, b, provisional, expected in [(30, 29, False, ["sea"]), (29, 30, False, ["air"]),
+                                        (30, 30, True, ["sea"]), (30, 30, False, [])]:
+      fetch.return_value = json.dumps(dict(layers=dict(latest=f"2026-12-{a}", ocean=f"2026-12-{b}"),
+                                           provisional=provisional, updatedAt="2026-12-31T10:00:00Z"))
+      layers = []
+      self.assertEqual(check.decision("weather.yml", self.now, layers), "ready" if expected else "current")
+      self.assertEqual(layers, expected)
+
+  @patch("schedule_check.api")
   def test_normals(self, api):
     assets = [{"name": f"daily-{day}.npz"} for day in ("1230", "1231", "0101")]
     api.return_value = {"assets": assets, "workflow_runs": []}
@@ -39,3 +52,4 @@ class ScheduleTests(unittest.TestCase):
 
 if __name__ == "__main__":
   unittest.main()
+

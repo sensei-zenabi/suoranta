@@ -27,12 +27,23 @@ def cooling_down(workflow, now):
   return False
 
 
-def decision(workflow, now):
+def decision(workflow, now, layers=None):
   yesterday = now.date() - timedelta(days=1)
   if workflow == "weather.yml":
     live = json.loads(subprocess.check_output([
       "curl", "-fsSL", "--max-time", "30", "--retry", "2",
       "https://www.budostack.com/data/day.json?t=" + os.environ["GITHUB_RUN_ID"]]))
+    if "layers" in live:
+      pending = [layer for layer, key in (("air", "latest"), ("sea", "ocean"))
+                 if date.fromisoformat(live["layers"][key]) < yesterday
+                 or (layer == "sea" and live.get("provisional"))]
+      if layers is not None:
+        layers.extend(pending)
+      if not pending:
+        return "current"
+      if now < datetime.fromisoformat(live["updatedAt"]) + timedelta(hours=1):
+        return "retry"
+      return "retry" if cooling_down(workflow, now) else "ready"
     if date.fromisoformat(live["day"]) >= yesterday:
       return 'current'
     if now < datetime.fromisoformat(live["updatedAt"]) + timedelta(hours=6):
@@ -51,8 +62,11 @@ def needed(workflow, now):
 
 if __name__ == "__main__":
   now = datetime.now(UTC)
-  reason = decision(sys.argv[1], now) if os.environ["GITHUB_EVENT_NAME"] == "schedule" else "ready"
+  layers = []
+  reason = decision(sys.argv[1], now, layers) if os.environ["GITHUB_EVENT_NAME"] == "schedule" else "ready"
   with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:
+    print("layers=" + json.dumps(layers or ["air", "sea"]), file=out)
     print(f"reason={reason}", file=out)
     if reason == "ready":
       print(f"day={now.date() - timedelta(days=1)}", file=out)
+

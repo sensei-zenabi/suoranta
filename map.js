@@ -667,7 +667,7 @@
     if (!snapshot) return displayTime(element, null);
     const hour = 3600000;
     const earliest = Math.max(now.getTime() + 1,
-      Date.parse(snapshot.updatedAt) + 6 * hour,
+      Date.parse(snapshot.updatedAt) + hour,
       Date.parse(snapshot.valid) + 48 * hour);
     // UTC cron slots at :07, :22, :37 and :52.
     const offset = 7 * 60000;
@@ -680,7 +680,7 @@
     updateSchedule();
     const fresh = snapshot && !mode.failed && Date.now() - Date.parse(snapshot.valid) < 66 * 3600000;
     status.dataset.live = Boolean(fresh);
-    statusText.textContent = fresh ? (isOcean() && snapshot.preliminary ? 'Daily mean · Preliminary SST' : 'Daily mean') :
+    statusText.textContent = fresh ? (snapshot.sstSource === 'RTOFS' ? 'Daily mean · Provisional model' : isOcean() && snapshot.preliminary ? 'Daily mean · Preliminary SST' : 'Daily mean') :
       snapshot ? 'Showing previous daily map' : mode.refreshing ? 'Loading daily map' : 'Daily data unavailable';
   }
 
@@ -739,6 +739,8 @@
 
   function showSnapshot() {
     snapshot = mode.snapshot;
+    document.querySelector('#map-source').textContent = snapshot?.sstSource === 'RTOFS'
+      ? 'NOAA RTOFS · Model estimate' : mode.source;
     const mean = snapshot?.globalMean;
     const label = document.querySelector('#global-mean');
     label.textContent = mean == null ? '—' :
@@ -894,3 +896,4 @@
     });
   }
 }
+

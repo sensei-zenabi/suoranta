@@ -76,7 +76,7 @@ def daily_normal(day):
         return sst_grid(file, "latitude", "longitude")
 
 
-def current_grid(file):
+def current_grid(file, include_sst=False):
     """Average available surface vectors within each quarter-degree display cell."""
     lat, lon = (values(file[name]) for name in ("Latitude", "Longitude"))
     u, v = (values(file[name]) for name in ("u_velocity", "v_velocity"))
@@ -93,6 +93,29 @@ def current_grid(file):
         sums = np.bincount(cell, weights=vector[wet], minlength=count.size)
         field = np.divide(sums, count, out=np.full_like(sums, np.nan, dtype=np.float32), where=count > 0)
         fields.append(field.reshape(ROWS, WIDTH))
+    if include_sst:
+        # Keep currents usable with OISST even if this file lacks a usable temperature.
+        temp = np.full((ROWS, WIDTH), np.nan, dtype=np.float32)
+        for name in ("sst", "temperature", "sea_surface_temperature", "water_temp"):
+            if name not in file.variables:
+                continue
+            var = file[name]
+            units = getattr(var, "units", "").lower().replace(" ", "").replace("_", "")
+            if units not in {"c", "degc", "degreec", "degreesc", "celsius", "degreecelsius",
+                             "degreescelsius", "degcelsius", "k", "kelvin"}:
+                continue
+            grid = values(var)
+            if grid.shape != lat.shape:
+                continue
+            t = grid[wet]
+            if units in {"k", "kelvin"}:
+                t = t - 273.15
+            good = (t >= -4) & (t <= 45)
+            n = np.bincount(cell[good], minlength=count.size)
+            sums = np.bincount(cell[good], weights=t[good], minlength=count.size)
+            np.divide(sums, n, out=temp.ravel(), where=n > 0)
+            break
+        fields.insert(0, temp)
     return fields
 
 
@@ -166,3 +189,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

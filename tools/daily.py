@@ -1,4 +1,4 @@
-"""Generate a matched pair of daily maps. No partial day is publishable."""
+"""Generate independent daily maps. No partial day is publishable."""
 import base64
 from datetime import datetime, UTC, timedelta, date
 import gzip
@@ -13,6 +13,8 @@ import ocean
 import weather
 import pipeline
 import daily_normal
+import daily_check
+from urllib.error import URLError
 from weather import HOUR, HTTPError
 
 ROOT = Path(".daily")
@@ -50,7 +52,9 @@ def sea_hour(stamp):
       raise
     with Dataset("rtofs.nc", memory=raw) as src:
       if ocean.valid_time(src["MT"]) == stamp:
-        return ocean.current_grid(src)
+        if stamp.hour == 0:
+          print("RTOFS fields:", [(k, getattr(v, "units", "")) for k, v in src.variables.items()])
+        return ocean.current_grid(src, include_sst=True)
   raise RuntimeError(f"No matching RTOFS fields for {stamp}")
 
 
@@ -71,7 +75,7 @@ def average(day, reader, path):
     *temperature, east, north = reader(stamp)
     retrieved = datetime.now(UTC).isoformat(timespec="seconds")
     sample = np.stack([*temperature, east, north, np.hypot(east, north)])
-    if not np.isfinite(sample).any(axis=(1, 2)).all():
+    if not np.isfinite(sample[1:] if reader is sea_hour else sample).any(axis=(1, 2)).all():
       raise ValueError(f"Missing field at {stamp}")
     if hour == 0:
       total = np.zeros_like(sample, dtype=np.float64)
@@ -89,30 +93,59 @@ def build(layer, day):
   folder.mkdir(parents=True, exist_ok=True)
   pipeline.CACHE.mkdir(exist_ok=True)
   path = folder / f"{layer}.npz"
+  updated = lambda: datetime.now(UTC).isoformat(timespec="seconds")
   if layer == "air":
-    average(day, air_hour, path)
+    temp, u, v, speed = average(day, air_hour, path)
+    with np.load(path, allow_pickle=False) as data:
+      retrieved = str(data["retrievedAt"])
+    normal = pipeline.download(daily_normal.TAG, daily_normal.filename(day))
+    blob = encode(False, day, updated(), (temp - normal, temp - 273.15, u, v, speed),
+                  retrieved=retrieved)
+    key = "latest"
   else:
-    average(day, sea_hour, path)
-    sst_day, sst, preliminary = ocean.latest_sst(midnight(day))
-    if sst_day != day:
-      raise RuntimeError(f"Waiting for OISST for {day}, received {sst_day}")
-    retrieved = datetime.now(UTC).isoformat(timespec="seconds")
+    modeled, *currents = average(day, sea_hour, path)
+    with np.load(path, allow_pickle=False) as data:
+      retrieved = str(data["retrievedAt"])
+    sst, preliminary, fallback = select_sst(day, modeled)
+    if not fallback:
+      retrieved = updated()
     tag, key = pipeline.asset(day, True)
     if key in pipeline.assets(tag, True):
       normal = pipeline.download(tag, key, True)
     else:
       normal = ocean.daily_normal(day)
       pipeline.upload(tag, key, normal)
-    np.savez(folder / "sst.npz", day=str(day), retrievedAt=retrieved, preliminary=preliminary, sst=sst, normal=normal)
+    blob = encode(True, day, updated(), (sst - normal, sst, *currents), preliminary,
+                  retrieved=retrieved, fallback=fallback)
+    key = "ocean"
+  daily_check.inspect(key, blob)
+  ocean.write_atomic(folder / f"{key}.js", blob)
 
 
-def encode(sea, day, updated, grids, preliminary=False, *, retrieved):
+def select_sst(day, modeled):
+  try:
+    received, sst, preliminary = ocean.latest_sst(midnight(day))
+    if received == day:
+      return sst, preliminary, False
+    print(f"Waiting for OISST for {day}, received {received}")
+  except (OSError, URLError, RuntimeError, ValueError) as error:
+    print("OISST unavailable:", type(error).__name__)
+  # A cell is usable only if its temperature survived all 24 hourly masks.
+  if np.isfinite(modeled).sum() < modeled.size * 0.35:
+    raise RuntimeError("Insufficient RTOFS temperature coverage for fallback")
+  print("Provisional RTOFS daily temperature")
+  return modeled, True, True
+
+
+def encode(sea, day, updated, grids, preliminary=False, *, retrieved, fallback=False):
   if not midnight(day) + 24 * HOUR <= datetime.fromisoformat(retrieved) <= datetime.fromisoformat(updated):
     raise ValueError("Invalid source retrieval time")
   rows = 720 if sea else 721
   meta = dict(version=6 if sea else 5, valid=f"{day}T00:00:00Z",
               end=f"{day+timedelta(days=1)}T00:00:00Z", hours=24,
               updatedAt=updated, retrievedAt=retrieved, width=1440, height=rows, preliminary=bool(preliminary))
+  if sea:
+    meta["sstSource"] = "RTOFS" if fallback else "OISST"
   scale = 1000 if sea else 100
   values = np.rint(np.stack(grids) * np.array([100, 100, scale, scale, scale])[:, None, None])
   good = np.isfinite(values)
@@ -128,35 +161,39 @@ def encode(sea, day, updated, grids, preliminary=False, *, retrieved):
 
 def publish(day):
   folder = ROOT / str(day)
-  pipeline.CACHE.mkdir(exist_ok=True)
-  name = daily_normal.filename(day)
-  for attempt in range(100):
-    pipeline.assets.cache_clear()
-    if name in pipeline.assets(daily_normal.TAG, False):
-      break
-    print(f"Waiting for {name}", flush=True)
-    time.sleep(60)
-  else:
-    raise RuntimeError("No complete daily baseline")
-  normal = pipeline.download(daily_normal.TAG, name)
-  def complete(path):
-    raise RuntimeError(f"Missing sample {path}")
-  temp, u, v, speed = average(day, complete, folder / "air.npz")
-  currents = average(day, complete, folder / "sea.npz")
+  dest = Path("_site/data")
+  dest.mkdir(parents=True, exist_ok=True)
+  dates = {}
   updated = datetime.now(UTC).isoformat(timespec="seconds")
-  with np.load(folder / "air.npz", allow_pickle=False) as data:
-    air = encode(False, day, updated, (temp - normal, temp - 273.15, u, v, speed),
-                 retrieved=str(data["retrievedAt"]))
-  with np.load(folder / "sst.npz", allow_pickle=False) as data:
-    if str(data["day"]) != str(day):
-      raise ValueError("Mismatched SST")
-    sea = encode(True, day, updated,
-                 (data["sst"] - data["normal"], data["sst"], *currents), data["preliminary"],
-                 retrieved=str(data["retrievedAt"]))
-  Path("_site/data").mkdir(parents=True, exist_ok=True)
-  Path("_site/data/day.json").write_text(json.dumps({"day": str(day), "updatedAt": updated}))
-  for key, blob in (("latest", air), ("ocean", sea)):
-    ocean.write_atomic(Path("_site/data") / f"{key}.js", blob)
+  for key in ("latest", "ocean"):
+    candidate = folder / f"{key}.js"
+    if candidate.exists():
+      blob = candidate.read_bytes()
+      start, _ = daily_check.inspect(key, blob)
+      if start.date() != day:
+        raise ValueError("Unexpected candidate day")
+    else:
+      blob = daily_check.read(key)
+      start, _ = daily_check.inspect(key, blob)
+      print("Retaining", key, start.date())
+    dates[key] = str(start.date())
+    # Shared deployment time keeps existing clients compatible. The observation
+    # period and the original source retrieval time stay with each grid.
+    prefix, payload = blob.split(b" = '", 1)
+    header, body = gzip.decompress(base64.b64decode(payload.split(b"'")[0])).split(b"\n", 1)
+    info = json.loads(header)
+    if key == "ocean":
+      provisional = info.get("sstSource") == "RTOFS"
+    info["updatedAt"] = updated
+    block = json.dumps(info).encode() + b"\n" + body
+    ocean.write_atomic(dest / candidate.name,
+                       prefix + b" = '" + base64.b64encode(gzip.compress(block, mtime=0)) + b"';\n")
+  if not any(folder.glob("*.js")):
+    raise RuntimeError("No map generated")
+  if max(dates.values()) != str(day):
+    raise RuntimeError("No current map")
+  (dest / "day.json").write_text(json.dumps(dict(day=min(dates.values()), updatedAt=updated,
+                                                  layers=dates, provisional=provisional)))
 
 
 if __name__ == "__main__":
@@ -168,3 +205,4 @@ if __name__ == "__main__":
     publish(day)
   else:
     build(mode, day)
+

@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       day: ${{ steps.date.outputs.day }}
+      layers: ${{ steps.date.outputs.layers }}
       reuse: ${{ steps.site.outputs.reuse }}
     permissions:
       contents: read
@@ -54,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layer: [air, sea]
+        layer: ${{ fromJSON(needs.target.outputs.layers || '["air","sea"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
     permissions:
@@ -74,8 +75,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: .daily/${{ env.DAY }}/${{ env.LAYER }}.npz
-          key: samples-${{ matrix.layer == 'air' && 'v2' || 'v1' }}-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: samples-${{ matrix.layer == 'air' && 'v2' || 'v1' }}-${{ env.DAY }}-${{ env.LAYER }}-
+          key: samples-${{ matrix.layer == 'air' && 'v2' || 'v3' }}-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: samples-${{ matrix.layer == 'air' && 'v2' || 'v3' }}-${{ env.DAY }}-${{ env.LAYER }}-
       - name: Retrieve source data
         run: timeout 55m python -u tools/daily.py "$LAYER" "$DAY"
         env:
@@ -84,18 +85,18 @@ jobs:
         if: always() && !cancelled()
         with:
           path: .daily/${{ env.DAY }}/${{ env.LAYER }}.npz
-          key: samples-${{ matrix.layer == 'air' && 'v2' || 'v1' }}-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: samples-${{ matrix.layer == 'air' && 'v2' || 'v3' }}-${{ env.DAY }}-${{ env.LAYER }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         with:
           name: samples-${{ env.LAYER }}
-          path: .daily/${{ env.DAY }}/*.npz
+          path: .daily/${{ env.DAY }}/*.js
           if-no-files-found: error
           retention-days: 2
           overwrite: true
 
   build:
     needs: [target, generate]
-    if: "!cancelled() && needs.target.result == 'success' && (needs.generate.result == 'success' || needs.target.outputs.reuse == 'true')"
+    if: "!cancelled() && needs.target.result == 'success' && (needs.target.outputs.day != '' || needs.target.outputs.reuse == 'true')"
     runs-on: ubuntu-latest
     timeout-minutes: 115
     permissions:
@@ -131,7 +132,7 @@ jobs:
           info = json.loads((folder / "day.json").read_text())
           for key in ("latest", "ocean"):
             start, updated = inspect(key, (folder / f"{key}.js").read_bytes())
-            if start.date().isoformat() != info["day"] or updated != datetime.fromisoformat(info["updatedAt"]):
+            if start.date().isoformat() != info.get("layers", {}).get(key, info["day"]) or updated != datetime.fromisoformat(info["updatedAt"]):
               raise ValueError("Published data changed during download")
           PY
       - uses: actions/download-artifact@v4
@@ -179,3 +180,4 @@ jobs:
         id: deploy
         with:
           artifact_name: ${{ needs.build.outputs.artifact }}
+
