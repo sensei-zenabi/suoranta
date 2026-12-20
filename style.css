@@ -50,10 +50,6 @@ h1 { margin: 0; font-size: clamp(2.1rem, 5vw, 4.65rem); line-height: 1; letter-s
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 #wind-trails, #ocean-land { position: absolute; inset: 0; pointer-events: none; }
 #wind-trails[hidden], #ocean-land[hidden] { display: none; }
-.wind-toggle { position: absolute; top: 13px; left: 13px; min-height: 36px; border: 1px solid #637984; border-radius: 5px; background: #111f27ed; color: var(--text); padding: 0 10px; font: .73rem var(--mono); cursor: pointer; }
-.wind-toggle[aria-pressed="true"] strong { color: var(--accent); }
-.wind-toggle:hover:enabled { background: #28434d; }
-.wind-toggle:disabled { opacity: .7; cursor: default; }
 canvas.dragging { cursor: grabbing; }
 .map-controls { display: grid; position: absolute; top: 13px; right: 13px; gap: 4px; }
 .map-controls button { width: 36px; height: 36px; cursor: pointer; border: 1px solid #637984; color: #f0f7f5; background: #111f27ed; border-radius: 5px; font-size: 20px; line-height: 1; }
@@ -152,7 +148,6 @@ canvas.dragging { cursor: grabbing; }
   .mode-selector button { padding-inline: 5px; }
 }
 
-#events-toggle { top: 55px; }
 #events-key { padding: 10px 16px; border-bottom: 1px solid var(--rule); font: .78rem/1.8 var(--mono); }
 .show-logs #events-key { display: none; }
 #events-key a, #event-info a { color: var(--accent); margin-right: 1em; }
@@ -171,9 +166,36 @@ canvas.dragging { cursor: grabbing; }
 #surface-controls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--rule); font: .74rem/1.5 var(--mono); }
 .show-logs #surface-controls:not([hidden]) { display: none; }
 #surface-controls button { border: 1px solid #637984; background: #111f27; color: var(--text); font: inherit; border-radius: 5px; cursor: pointer; min-height: 36px; padding: 0 10px; }
-#surface-controls button:hover { background: #28434d; }
+#surface-controls button:disabled { opacity: .7; cursor: default; }
+#surface-controls button:hover:enabled { background: #28434d; }
 #surface-controls button[aria-pressed=true] { border-color: var(--accent); }
 #surface-controls strong { color: var(--muted); }
 #surface-controls [aria-pressed=true] strong { color: var(--accent); }
 #surface-status { color: var(--muted); }
 .methodology p a { color: var(--accent); }
+
+#surface-status:empty { display: none; }
+@media (pointer: coarse) {
+  #surface-controls button { min-height: 44px; }
+}
+@media (max-width: 650px) {
+  #surface-controls:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    padding: 8px;
+    gap: 6px;
+  }
+  #surface-controls button:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 6px 3px;
+    font: 500 .78rem/1.35 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  #surface-controls strong { font: bold .72rem/1.4 var(--mono); }
+  #surface-status { grid-column: 1 / -1; }
+}
