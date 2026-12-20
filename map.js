@@ -926,34 +926,78 @@ if (typeof document !== "undefined") {
     }
   }
 
-  // Natural Earth country rings share border segments in either direction.
-  // Cache only unshared edges, skipping artificial closing lines at the date line.
-  const coastCache = new WeakMap();
-  function solarCoastlines(boundaries) {
-    if (coastCache.has(boundaries)) return coastCache.get(boundaries);
-    const polygons = boundaries === oceanBoundaries ? oceanRings : atmosphereRings;
+  // Keep closed rings for fills and clipping. Stroke each undirected edge once.
+  const outlineCache = new WeakMap();
+  function mapOutlines(boundaries) {
+    if (outlineCache.has(boundaries)) return outlineCache.get(boundaries);
+    const ocean = boundaries === oceanBoundaries;
+    const polygons = ocean ? oceanRings : atmosphereRings;
     const edges = new Map();
+    const keyOf = ([x, y], [u, v]) => x < u || (x === u && y < v)
+      ? `${x},${y}:${u},${v}` : `${u},${v}:${x},${y}`;
     for (const polygon of polygons) {
       for (const ring of polygon) {
         let a = ring[ring.length - 1];
         for (const b of ring) {
-          const [x, y] = a;
+          const key = keyOf(a, b);
+          edges.set(key, edges.has(key) ? 'inland' : 'coast');
           a = b;
-          const [u, v] = b;
-          if ((x === u && (y === v || Math.abs(x) === 180)) || (y === -90 && v === -90)) continue;
-          const key = x < u || (x === u && y < v) ? `${x},${y}:${u},${v}` : `${u},${v}:${x},${y}`;
-          if (edges.has(key)) edges.delete(key);
-          else edges.set(key, [x, y, u, v]);
         }
       }
     }
-    const coast = new Path2D();
-    for (const [x, y, u, v] of edges.values()) {
-      coast.moveTo((x + 180) * 4, projectLatitude(y));
-      coast.lineTo((u + 180) * 4, projectLatitude(v));
-    }
-    coastCache.set(boundaries, coast);
-    return coast;
+    const paths = { inland: new Path2D(), coast: new Path2D() };
+    polygons.forEach((polygon, index) => {
+      const part = ocean ? { inland: new Path2D(), coast: new Path2D() } : paths;
+      for (const ring of polygon) {
+        let a = ring[ring.length - 1];
+        let previous;
+        for (const b of ring) {
+          const [x, y] = a;
+          const [u, v] = b;
+          const key = keyOf(a, b);
+          a = b;
+          if (x === u && y === v) continue;
+          const kind = edges.get(key);
+          edges.delete(key);
+          if (!kind || (x === u && Math.abs(x) === 180) || (y === -90 && v === -90)) {
+            previous = undefined;
+            continue;
+          }
+          if (previous !== kind) part[kind].moveTo((x + 180) * 4, projectLatitude(y));
+          part[kind].lineTo((u + 180) * 4, projectLatitude(v));
+          previous = kind;
+        }
+      }
+      if (ocean) {
+        oceanPolygons[index].outlines = part;
+        paths.inland.addPath(part.inland);
+        paths.coast.addPath(part.coast);
+      }
+    });
+    outlineCache.set(boundaries, paths);
+    return paths;
+  }
+
+  // Supersample only the strokes. The existing camera transform includes
+  // device density, panning and the offset of this wrapped world copy.
+  let borderBuffer;
+  function paintBorders(ctx, paint) {
+    if (pixelRatio >= 2) return paint(ctx);
+    const { width, height } = ctx.canvas;
+    borderBuffer ??= document.createElement('canvas').getContext('2d');
+    const layer = borderBuffer.canvas;
+    if (layer.width !== width * 2) layer.width = width * 2;
+    if (layer.height !== height * 2) layer.height = height * 2;
+    borderBuffer.resetTransform();
+    borderBuffer.clearRect(0, 0, layer.width, layer.height);
+    const { a, b, c, d, e, f } = ctx.getTransform();
+    borderBuffer.setTransform(2 * a, 2 * b, 2 * c, 2 * d, 2 * e, 2 * f);
+    paint(borderBuffer);
+    ctx.save();
+    ctx.resetTransform();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(layer, 0, 0, width, height);
+    ctx.restore();
   }
 
   function draw() {
@@ -981,15 +1025,15 @@ if (typeof document !== "undefined") {
 
     const overlay = foreground ? landCtx : ctx;
     const boundaries = ocean ? oceanBoundaries ?? atmosphereBoundaries : atmosphereBoundaries;
-    const coast = solar && boundaries ? solarCoastlines(boundaries) : null;
+    const outlines = boundaries && mapOutlines(boundaries);
     if (foreground) prepareLayer(overlay, left, top, right, factor);
     for (let x = first; x < right; x += worldWidth) {
       overlay.save();
       overlay.translate(x, 0);
-      const visibleBoundaries = ocean && oceanPolygons && right - left < worldWidth / 2
+      const visible = ocean && oceanPolygons && right - left < worldWidth / 2
         ? visibleOceanBoundaries(left - x, top, right - x, top + height() / factor)
-        : boundaries;
-      drawOverlays(overlay, factor, visibleBoundaries, ocean || !snapshot, coast);
+        : { path: boundaries, outlines };
+      drawOverlays(overlay, factor, visible.path, ocean || !snapshot, solar, visible.outlines);
       overlay.restore();
     }
     if (!ocean) naturalEvents?.draw(overlay, left, right, top, factor);
@@ -997,7 +1041,7 @@ if (typeof document !== "undefined") {
     ctx.restore();
   }
 
-  function drawOverlays(ctx, factor, boundaries, fillLand, coast) {
+  function drawOverlays(ctx, factor, boundaries, fillLand, coast, outlines) {
     if (fillLand && boundaries) {
       ctx.fillStyle = '#263f48';
       ctx.fill(boundaries, 'evenodd');
@@ -1039,18 +1083,18 @@ if (typeof document !== "undefined") {
       const temperature = !coast && !fillLand;
       const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#ffffff55';
       const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#000000';
-      ctx.save();
-      ctx.lineJoin = ctx.lineCap = 'round';
-      for (const [color, width] of [[halo, temperature ? 2.8 : 2.45], [line, temperature ? 1.3 : 1.15]]) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width * borderScale;
-        ctx.stroke(boundaries);
-        if (coast) {
-          ctx.lineWidth = (width + 0.25) * borderScale;
-          ctx.stroke(coast);
+      paintBorders(ctx, target => {
+        target.save();
+        target.lineJoin = target.lineCap = 'round';
+        for (const [color, width] of [[halo, temperature ? 2.8 : 2.45], [line, temperature ? 1.3 : 1.15]]) {
+          target.strokeStyle = color;
+          target.lineWidth = width * borderScale;
+          target.stroke(outlines.inland);
+          if (coast) target.lineWidth = (width + 0.25) * borderScale;
+          target.stroke(outlines.coast);
         }
-      }
-      ctx.restore();
+        target.restore();
+      });
     }
     if (location?.pinned) {
       ctx.beginPath();
@@ -1314,12 +1358,15 @@ if (typeof document !== "undefined") {
 
   function visibleOceanBoundaries(left, top, right, bottom) {
     const path = new Path2D();
+    const outlines = { inland: new Path2D(), coast: new Path2D() };
     for (const polygon of oceanPolygons) {
       if (polygon.right >= left && polygon.left <= right && polygon.bottom >= top && polygon.top <= bottom) {
         path.addPath(polygon.path);
+        outlines.inland.addPath(polygon.outlines.inland);
+        outlines.coast.addPath(polygon.outlines.coast);
       }
     }
-    return path;
+    return { path, outlines };
   }
 
   async function loadOceanBoundaries() {
