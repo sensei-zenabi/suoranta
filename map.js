@@ -733,6 +733,7 @@ if (typeof document !== "undefined") {
     windToggle.setAttribute('aria-pressed', active);
     windState.textContent = active ? 'ON' : 'OFF';
     windOverlay?.setEnabled(active);
+    scheduleDraw();
     updateInspection();
   }
 
@@ -961,7 +962,10 @@ if (typeof document !== "undefined") {
     const right = left + width() / factor;
     const first = Math.floor(left / worldWidth) * worldWidth;
     const ocean = isOcean();
-    landCanvas.hidden = !ocean;
+    const solar = activeSurface(solarLayer) && solarLayer.grid;
+    // Keep temperature-map borders above moving wind trails.
+    const foreground = ocean || (!solar && windToggle.getAttribute('aria-pressed') === 'true');
+    landCanvas.hidden = !foreground;
     prepareLayer(ctx, left, top, right, factor);
     ctx.fillStyle = '#152831';
     ctx.fillRect(left - 1, 0, right - left + 2, worldHeight);
@@ -975,12 +979,10 @@ if (typeof document !== "undefined") {
 
     paintSurfaces(first, right, factor);
 
-    // Ocean land sits above the SST raster and the separate WebGL current canvas.
-    const overlay = ocean ? landCtx : ctx;
+    const overlay = foreground ? landCtx : ctx;
     const boundaries = ocean ? oceanBoundaries ?? atmosphereBoundaries : atmosphereBoundaries;
-    const solar = activeSurface(surfaces[0]) && surfaces[0].grid;
     const coast = solar && boundaries ? solarCoastlines(boundaries) : null;
-    if (ocean) prepareLayer(overlay, left, top, right, factor);
+    if (foreground) prepareLayer(overlay, left, top, right, factor);
     for (let x = first; x < right; x += worldWidth) {
       overlay.save();
       overlay.translate(x, 0);
@@ -990,8 +992,8 @@ if (typeof document !== "undefined") {
       drawOverlays(overlay, factor, visibleBoundaries, ocean || !snapshot, coast);
       overlay.restore();
     }
-    if (ocean) overlay.restore();
-    else naturalEvents?.draw(ctx, left, right, top, factor);
+    if (!ocean) naturalEvents?.draw(overlay, left, right, top, factor);
+    if (foreground) overlay.restore();
     ctx.restore();
   }
 
@@ -1030,11 +1032,12 @@ if (typeof document !== "undefined") {
     if (boundaries) {
       // A contrasting casing keeps the border readable over both ends of each palette.
       // Widths are CSS pixels, independent of map zoom and display density.
-      const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#f0f8ff66';
-      const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#142637d6';
+      const temperature = !coast && !fillLand;
+      const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#091824d9';
+      const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#f1f7f9e6';
       ctx.save();
       ctx.lineJoin = ctx.lineCap = 'round';
-      for (const [color, width] of [[halo, 2.45], [line, 1.15]]) {
+      for (const [color, width] of [[halo, temperature ? 2.8 : 2.45], [line, temperature ? 1.3 : 1.15]]) {
         ctx.strokeStyle = color;
         ctx.lineWidth = width / factor;
         ctx.stroke(boundaries);
