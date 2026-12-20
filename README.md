@@ -25,3 +25,11 @@ The enabled overlay checks the shared snapshot every ten minutes and caches one 
 If no matching shared or saved snapshot exists, a direct NASA request bridges the publication delay.
 
 Credit: U.S. Geological Survey, https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php. The workflow independently validates earthquakes.json for M4.5+ earthquakes during the published atmosphere day. A matching USGS dataset replaces NASA earthquake records to prevent duplicates. Only factual fields and links are retained. The source timestamp is the feed generation time.
+
+## Solar radiation and sea ice
+
+These optional rasters are BUDOSTACK derivatives of [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/). Check reuse terms and credit before publishing new sources. Do not imply agency endorsement.
+
+The surface workflow checks the published map days twice hourly. Each solar grid needs four validated 0–6 h forecast means. Ice uses four analysis times and a 15% extent threshold. Daily files on the surface-data branch contain a gzip-compressed JSON header, newline and north-to-south 1440 × 721 grid from −180°. Solar is unsigned 16-bit little-endian W/m². Ice is integer percent with 255 for missing cells. Only complete files matching the selected map day are displayed.
+
+If a grid is missing, the browser retries and the temperature map stays available. A manual run of Daily solar and ice overlays retries missing days. Run node --test tools/test_surface.js for decoder checks.

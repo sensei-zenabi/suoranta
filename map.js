@@ -451,6 +451,29 @@
   };
 }
 
+// Grids start at 180 W, 90 N and have one sample every quarter degree.
+async function decodeSurface(blob, layer, day) {
+  const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  const end = bytes.indexOf(10);
+  if (end < 0 || end > 512) throw Error('Invalid header');
+  const h = JSON.parse(new TextDecoder().decode(bytes.subarray(0, end)));
+  const solar = layer === 'solar';
+  const size = 1440 * 721;
+  if (h.version !== 1 || h.day !== day || h.layer !== layer ||
+      JSON.stringify(h.cycles) !== '[0,6,12,18]' ||
+      bytes.length !== end + 1 + size * (solar ? 2 : 1) ||
+      !(Date.parse(h.retrieved) >= Date.parse(day) + 86400000)) throw Error('Wrong grid or UTC period');
+  const view = new DataView(bytes.buffer, end + 1);
+  const values = solar ? new Uint16Array(size) : bytes.subarray(end + 1);
+  for (let i = 0; i < size; i++) {
+    if (solar) values[i] = view.getUint16(2 * i, true);
+    if (solar ? values[i] > 800 : values[i] > 100 && values[i] !== 255) throw Error('Invalid surface value');
+  }
+  return values;
+}
+if (typeof module !== 'undefined') module.exports.decodeSurface = decodeSurface;
+
 if (typeof document !== "undefined") {
   const activity = document.querySelector('#activity');
   const list = document.querySelector('#activity-list');
@@ -728,6 +751,163 @@ if (typeof document !== "undefined") {
     ctx.clip();
   }
 
+  // Optional surface rasters never participate in the base map load promise.
+  const surfaces = ['solar', 'ice'].map(name => ({
+    name, button: document.querySelector('#' + name + '-toggle'),
+    tip: document.querySelector('#tip-' + name), enabled: false, attempts: 0,
+  }));
+  const solarColors = ['#191b42', '#554395', '#ad447b', '#ef7045', '#ffbc47', '#fff7b2'];
+  const solarKey = document.querySelector('#solar-key');
+  solarKey.querySelector('.scale').style.backgroundImage = 'linear-gradient(90deg,' + solarColors.join(',') + ')';
+
+  function surfaceRaster(name, values) {
+    const solar = name === 'solar';
+    const image = document.createElement('canvas');
+    image.width = worldWidth + 1;
+    image.height = Math.ceil(worldHeight);
+    const painter = image.getContext('2d');
+    const pixels = painter.createImageData(image.width, image.height);
+    const rgb = solarColors.map(color => color.slice(1).match(/../g).map(hex => parseInt(hex, 16)));
+    const palette = Array.from({ length: 501 }, (_, n) => {
+      const k = Math.min(4, Math.floor(n / 100));
+      return rgb[k].map((c, i) => Math.round(c + (rgb[k + 1][i] - c) * (n / 100 - k)));
+    });
+    for (let y = 0; y < image.height; y++) {
+      const row = gridRow((y + 0.5) * worldHeight / image.height) * worldWidth;
+      for (let x = 0; x < image.width; x++) {
+        const n = values[row + x % worldWidth];
+        const i = (y * image.width + x) * 4;
+        if (solar) {
+          const color = palette[Math.min(n, 500)];
+          pixels.data[i] = color[0];
+          pixels.data[i + 1] = color[1];
+          pixels.data[i + 2] = color[2];
+          pixels.data[i + 3] = 255;
+        } else if (n >= 15 && n <= 100) {
+          pixels.data.fill(255, i, i + 3);
+          pixels.data[i + 3] = 50 + 1.4 * n;
+        }
+      }
+    }
+    painter.putImageData(pixels, 0, 0);
+    if (solar) return { image, values };
+    const edge = new Path2D();
+    for (let y = 0; y < gridRows; y++) {
+      const north = projectLatitude(Math.min(90, 90 - (y - 0.5) / 4));
+      const south = projectLatitude(Math.max(-90, 90 - (y + 0.5) / 4));
+      for (let x = 0; x <= worldWidth; x++) {
+        const i = y * worldWidth + x % worldWidth;
+        if (values[i] < 15 || values[i] === 255) continue;
+        const left = x - 0.5, right = x + 0.5;
+        if (values[x === 0 || x === worldWidth ? i + worldWidth - 1 : i - 1] < 15) {
+          edge.moveTo(left, north); edge.lineTo(left, south);
+        }
+        if (values[x === worldWidth - 1 ? i - worldWidth + 1 : i + 1] < 15) {
+          edge.moveTo(right, north); edge.lineTo(right, south);
+        }
+        if (values[i - worldWidth] < 15) {
+          edge.moveTo(left, north); edge.lineTo(right, north);
+        }
+        if (values[i + worldWidth] < 15) {
+          edge.moveTo(left, south); edge.lineTo(right, south);
+        }
+      }
+    }
+    return { image, edge, values };
+  }
+
+  const activeSurface = s => s.enabled && (s.name !== 'ice' || isOcean()) && snapshot &&
+    s.day === snapshot.valid.slice(0, 10);
+  function showSurfaces() {
+    const labels = [];
+    for (const s of surfaces) {
+      s.button.hidden = s.name === 'ice' && !isOcean();
+      s.button.setAttribute('aria-pressed', String(s.enabled));
+      s.button.querySelector('strong').textContent = s.enabled ? 'ON' : 'OFF';
+      if (!activeSurface(s)) continue;
+      if (!s.grid) labels.push(s.name + (s.failed ? ' unavailable · retrying' : ' loading…'));
+      else if (s.name === 'ice') labels.push('White shading · sea ice ≥15% · brighter means more ice');
+    }
+    const solar = Boolean(activeSurface(surfaces[0]) && surfaces[0].grid);
+    solarKey.hidden = !solar;
+    document.querySelector('.legend').hidden = solar;
+    document.querySelector('#surface-status').textContent = labels.join(' · ');
+    document.querySelector('#surface-controls').hidden = !snapshot;
+    updateInspection();
+    scheduleDraw();
+  }
+
+  async function loadSurface(s) {
+    if (!activeSurface(s) || s.grid || s.pending) return;
+    const day = s.day;
+    const controller = new AbortController();
+    s.pending = controller;
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const url = 'https://raw.githubusercontent.com/sensei-zenabi/suoranta/surface-data/' +
+        s.name + '-' + day + '.bin';
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw Error('HTTP ' + response.status);
+      const values = await decodeSurface(await response.blob(), s.name, day);
+      if (s.pending !== controller) return;
+      s.grid = surfaceRaster(s.name, values);
+      s.failed = false;
+      record('GFS ' + s.name + ' validated · ' + day);
+    } catch (error) {
+      if (s.pending !== controller) return;
+      s.failed = true;
+      record('GFS ' + s.name + ' unavailable · ' + day + ' · ' + error.message, 'FAIL');
+      s.timer = setTimeout(() => loadSurface(s), Math.min(300000, 15000 * 2 ** s.attempts++));
+    } finally {
+      clearTimeout(timeout);
+      if (s.pending === controller) {
+        s.pending = null;
+        showSurfaces();
+      }
+    }
+  }
+
+  function syncSurfaces() {
+    for (const s of surfaces) {
+      const day = snapshot?.valid.slice(0, 10);
+      if (s.day !== day) {
+        s.pending?.abort();
+        Object.assign(s, { day, pending: null, grid: null, failed: false, attempts: 0 });
+      }
+      clearTimeout(s.timer);
+      loadSurface(s);
+    }
+    showSurfaces();
+  }
+  for (const s of surfaces) {
+    s.button.onclick = () => {
+      s.enabled = !s.enabled;
+      tooltip.hidden = true;
+      syncSurfaces();
+    };
+  }
+
+  function paintSurfaces(first, right, factor) {
+    for (const s of surfaces) {
+      if (!activeSurface(s) || !s.grid) continue;
+      const { image, edge } = s.grid;
+      for (let x = first; x < right; x += worldWidth) {
+        ctx.save();
+        ctx.translate(x, 0);
+        ctx.drawImage(image, -0.5, 0, image.width, worldHeight);
+        if (edge) {
+          ctx.lineWidth = 2.8 / factor;
+          ctx.strokeStyle = '#143549';
+          ctx.stroke(edge);
+          ctx.lineWidth = 1.3 / factor;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke(edge);
+        }
+        ctx.restore();
+      }
+    }
+  }
+
   function draw() {
     redrawPending = false;
     const { left, top, factor } = mapCamera();
@@ -745,6 +925,8 @@ if (typeof document !== "undefined") {
         ctx.drawImage(snapshot.image, x - (ocean ? 0 : 0.5), 0, snapshot.image.width, worldHeight);
       }
     }
+
+    paintSurfaces(first, right, factor);
 
     // Ocean land sits above the SST raster and the separate WebGL current canvas.
     const overlay = ocean ? landCtx : ctx;
@@ -888,6 +1070,16 @@ if (typeof document !== "undefined") {
     output.value = isOcean() && temperatureText === '—' ? `${coord} · No SST data` :
       `${coord} · ${tempLabel} ${temperatureText} · Anomaly ${anomalyText}`;
 
+    const sample = gridRow(location.world.y) * worldWidth + mod(Math.round(location.world.x), worldWidth);
+    for (const s of surfaces) {
+      s.tip.hidden = !activeSurface(s) || !s.grid || land;
+      if (s.tip.hidden) continue;
+      const n = s.grid.values[sample];
+      const solar = s.name === 'solar';
+      const value = solar ? n + ' W/m²' : n === 255 ? '—' : n + '%';
+      s.tip.querySelector('dd').textContent = value;
+      output.value += (solar ? ' · Solar ' : ' · Ice ') + value;
+    }
     const wind = !land ? windAt(location.world.x, location.world.y, {}, true) : undefined;
     tipWind.hidden = !wind;
     if (wind) {
@@ -1205,6 +1397,7 @@ if (typeof document !== "undefined") {
 
   function showSnapshot() {
     snapshot = mode.snapshot;
+    syncSurfaces();
     naturalEvents?.update(isOcean(), modes.atmosphere.snapshot);
     document.querySelector('#map-source').textContent = snapshot?.sstSource === 'RTOFS'
       ? 'NOAA RTOFS · Model estimate' : mode.source;

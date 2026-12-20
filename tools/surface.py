@@ -86,7 +86,7 @@ def main(folder):
       header = dict(version=1, layer=layer, day=str(day), cycles=[0, 6, 12, 18],
                     retrieved=datetime.now(UTC).isoformat(timespec='seconds'))
       blob = gzip.compress(json.dumps(header).encode() + b'\n' + grid.tobytes(), mtime=0)
-      print(target, len(blob), grid.min(), grid.max(), grid[grid != 255].mean())
+      print(target, len(blob), grid.min(), grid.max(), grid.mean() if layer == 'solar' else grid[grid != 255].mean())
       tmp = target.with_suffix('.tmp')
       tmp.write_bytes(blob)
       tmp.replace(target)

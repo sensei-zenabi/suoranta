@@ -2,7 +2,7 @@ name: Daily solar and ice overlays
 on:
   push:
     branches: [main]
-    paths: [tools/surface.py, .github/workflows/surface.yml]
+    paths: [tools/surface.py, tools/test_surface.js, .github/workflows/surface.yml]
   schedule:
     - cron: '18,48 * * * *'
   workflow_dispatch:
@@ -20,6 +20,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - run: node --test tools/test_surface.js
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

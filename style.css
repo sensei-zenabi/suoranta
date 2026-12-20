@@ -168,3 +168,12 @@ canvas.dragging { cursor: grabbing; }
 #event-info div button:hover { color: var(--accent); }
 #events-categories label { cursor: pointer; padding: 6px 0; }
 #events-categories input { vertical-align: middle; margin-right: 6px; }
+#surface-controls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--rule); font: .74rem/1.5 var(--mono); }
+.show-logs #surface-controls:not([hidden]) { display: none; }
+#surface-controls button { border: 1px solid #637984; background: #111f27; color: var(--text); font: inherit; border-radius: 5px; cursor: pointer; min-height: 36px; padding: 0 10px; }
+#surface-controls button:hover { background: #28434d; }
+#surface-controls button[aria-pressed=true] { border-color: var(--accent); }
+#surface-controls strong { color: var(--muted); }
+#surface-controls [aria-pressed=true] strong { color: var(--accent); }
+#surface-status { color: var(--muted); }
+.methodology p a { color: var(--accent); }
