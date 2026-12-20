@@ -1033,8 +1033,8 @@ if (typeof document !== "undefined") {
       // A contrasting casing keeps the border readable over both ends of each palette.
       // Widths are CSS pixels, independent of map zoom and display density.
       const temperature = !coast && !fillLand;
-      const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#091824d9';
-      const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#f1f7f9e6';
+      const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#ffffff55';
+      const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#000000';
       ctx.save();
       ctx.lineJoin = ctx.lineCap = 'round';
       for (const [color, width] of [[halo, temperature ? 2.8 : 2.45], [line, temperature ? 1.3 : 1.15]]) {
