@@ -1031,7 +1031,10 @@ if (typeof document !== "undefined") {
     ctx.stroke();
     if (boundaries) {
       // A contrasting casing keeps the border readable over both ends of each palette.
-      // Widths are CSS pixels, independent of map zoom and display density.
+      // Each doubling of projected world width adds one zoom level.
+      // Interpolate from half weight at 360 CSS px to full weight at 5760.
+      const level = clamp(Math.log2(worldWidth * factor / 360), 0, 4);
+      const borderScale = (0.5 + 0.125 * level) / factor;
       const temperature = !coast && !fillLand;
       const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#ffffff55';
       const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#000000';
@@ -1039,10 +1042,10 @@ if (typeof document !== "undefined") {
       ctx.lineJoin = ctx.lineCap = 'round';
       for (const [color, width] of [[halo, temperature ? 2.8 : 2.45], [line, temperature ? 1.3 : 1.15]]) {
         ctx.strokeStyle = color;
-        ctx.lineWidth = width / factor;
+        ctx.lineWidth = width * borderScale;
         ctx.stroke(boundaries);
         if (coast) {
-          ctx.lineWidth = (width + 0.25) / factor;
+          ctx.lineWidth = (width + 0.25) * borderScale;
           ctx.stroke(coast);
         }
       }
