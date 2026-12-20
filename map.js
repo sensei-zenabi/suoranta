@@ -595,6 +595,8 @@ if (typeof document !== "undefined") {
   const pole = millerScale * Math.asinh(Math.tan(0.8 * Math.PI / 2));
   const worldHeight = 2 * pole;
   const maxZoom = 16;
+  const atmosphereRings = globalThis.budostackWorld;
+  let oceanRings;
   let atmosphereBoundaries;
   let oceanBoundaries;
   let oceanPolygons;
@@ -908,6 +910,36 @@ if (typeof document !== "undefined") {
     }
   }
 
+  // Natural Earth country rings share border segments in either direction.
+  // Cache only unshared edges, skipping artificial closing lines at the date line.
+  const coastCache = new WeakMap();
+  function solarCoastlines(boundaries) {
+    if (coastCache.has(boundaries)) return coastCache.get(boundaries);
+    const polygons = boundaries === oceanBoundaries ? oceanRings : atmosphereRings;
+    const edges = new Map();
+    for (const polygon of polygons) {
+      for (const ring of polygon) {
+        let a = ring[ring.length - 1];
+        for (const b of ring) {
+          const [x, y] = a;
+          a = b;
+          const [u, v] = b;
+          if ((x === u && (y === v || Math.abs(x) === 180)) || (y === -90 && v === -90)) continue;
+          const key = x < u || (x === u && y < v) ? `${x},${y}:${u},${v}` : `${u},${v}:${x},${y}`;
+          if (edges.has(key)) edges.delete(key);
+          else edges.set(key, [x, y, u, v]);
+        }
+      }
+    }
+    const coast = new Path2D();
+    for (const [x, y, u, v] of edges.values()) {
+      coast.moveTo((x + 180) * 4, projectLatitude(y));
+      coast.lineTo((u + 180) * 4, projectLatitude(v));
+    }
+    coastCache.set(boundaries, coast);
+    return coast;
+  }
+
   function draw() {
     redrawPending = false;
     const { left, top, factor } = mapCamera();
@@ -931,6 +963,8 @@ if (typeof document !== "undefined") {
     // Ocean land sits above the SST raster and the separate WebGL current canvas.
     const overlay = ocean ? landCtx : ctx;
     const boundaries = ocean ? oceanBoundaries ?? atmosphereBoundaries : atmosphereBoundaries;
+    const solar = activeSurface(surfaces[0]) && surfaces[0].grid;
+    const coast = solar && boundaries ? solarCoastlines(boundaries) : null;
     if (ocean) prepareLayer(overlay, left, top, right, factor);
     for (let x = first; x < right; x += worldWidth) {
       overlay.save();
@@ -938,7 +972,7 @@ if (typeof document !== "undefined") {
       const visibleBoundaries = ocean && oceanPolygons && right - left < worldWidth / 2
         ? visibleOceanBoundaries(left - x, top, right - x, top + height() / factor)
         : boundaries;
-      drawOverlays(overlay, factor, visibleBoundaries, ocean || !snapshot);
+      drawOverlays(overlay, factor, visibleBoundaries, ocean || !snapshot, coast);
       overlay.restore();
     }
     if (ocean) overlay.restore();
@@ -946,7 +980,7 @@ if (typeof document !== "undefined") {
     ctx.restore();
   }
 
-  function drawOverlays(ctx, factor, boundaries, fillLand) {
+  function drawOverlays(ctx, factor, boundaries, fillLand, coast) {
     if (fillLand && boundaries) {
       ctx.fillStyle = '#263f48';
       ctx.fill(boundaries, 'evenodd');
@@ -963,9 +997,23 @@ if (typeof document !== "undefined") {
       ctx.lineTo(worldWidth, y);
     }
     ctx.lineWidth = 0.7 / factor;
-    ctx.strokeStyle = snapshot ? '#17273438' : '#66828c50';
+    ctx.strokeStyle = coast ? 'rgba(255,255,255,0.15)' : snapshot ? '#17273438' : '#66828c50';
     ctx.stroke();
-    if (boundaries) {
+    if (coast) {
+      ctx.save();
+      ctx.lineJoin = ctx.lineCap = 'round';
+      for (const [color, borderWidth, coastWidth] of [
+        ['rgba(8,13,24,0.65)', 2, 2.4],
+        ['rgba(228,234,240,0.8)', 0.8, 1.1],
+      ]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = borderWidth / factor;
+        ctx.stroke(boundaries);
+        ctx.lineWidth = coastWidth / factor;
+        ctx.stroke(coast);
+      }
+      ctx.restore();
+    } else if (boundaries) {
       ctx.lineWidth = 0.85 / factor;
       ctx.strokeStyle = snapshot ? '#242f3ca0' : '#708f98';
       ctx.stroke(boundaries);
@@ -1242,6 +1290,7 @@ if (typeof document !== "undefined") {
     loadingOceanBoundaries = true;
     try {
       const polygons = await loadScriptValue('assets/ocean-world.js', 'budostackOceanWorld');
+      oceanRings = polygons;
       oceanBoundaries = new Path2D();
       oceanPolygons = polygons.map(rings => {
         const polygon = { path: new Path2D(), left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
