@@ -1,0 +1,50 @@
+name: Daily solar and ice overlays
+on:
+  push:
+    branches: [main]
+    paths: [tools/surface.py, .github/workflows/surface.yml]
+  schedule:
+    - cron: '18,48 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: surface-overlays
+  cancel-in-progress: false
+jobs:
+  surface:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Validate and publish each complete raster independently
+        run: |
+          set -eu
+          if git ls-remote --exit-code origin refs/heads/surface-data; then
+            git fetch --depth=1 origin refs/heads/surface-data
+            git worktree add --detach cache FETCH_HEAD
+          else
+            test "$?" = 2
+            git worktree add --detach cache HEAD
+            git -C cache switch --orphan surface-data
+          fi
+          status=0
+          python -u tools/surface.py cache || status=$?
+          cd cache
+          git add -u
+          for file in solar-*.bin ice-*.bin; do
+            if test -f "$file"; then git add "$file"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Update GFS surface grids"
+            git push origin HEAD:refs/heads/surface-data
+          fi
+          exit "$status"
