@@ -1031,10 +1031,11 @@ if (typeof document !== "undefined") {
     ctx.stroke();
     if (boundaries) {
       // A contrasting casing keeps the border readable over both ends of each palette.
-      // Each doubling of projected world width adds one zoom level.
-      // Interpolate from half weight at 360 CSS px to full weight at 5760.
-      const level = clamp(Math.log2(worldWidth * factor / 360), 0, 4);
-      const borderScale = (0.5 + 0.125 * level) / factor;
+      // Measure zoom relative to the whole globe fitting this viewport.
+      // Keep phone outlines fine at 1x and grow continuously through 16x.
+      const level = clamp(Math.log2(factor / fitZoom()) / Math.log2(maxZoom), 0, 1);
+      const base = clamp(worldWidth * fitZoom() / 2400, 0.26, 0.46);
+      const borderScale = (base + (1.15 - base) * level) / factor;
       const temperature = !coast && !fillLand;
       const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#ffffff55';
       const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#000000';
