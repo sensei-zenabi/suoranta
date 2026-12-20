@@ -88,7 +88,7 @@ test('overlapping observations remain selectable, filterable and hidden on ocean
   const day = { valid: new Date(start).toISOString(), end: new Date(end).toISOString() };
   t.mock.method(Date, 'now', () => end + 100);
   t.mock.method(global, 'setInterval', () => 0);
-  t.mock.method(global, 'fetch', async () => ({ ok: true, json: async () => ({
+  t.mock.method(global, 'fetch', async url => ({ ok: true, json: async () => url.endsWith('earthquakes.json') ? { day: day.valid.slice(0, 10), retrieved: day.end, count: 0, type: 'FeatureCollection', features: [] } : ({
     day: day.valid.slice(0, 10), retrieved: day.end, count: 2, type: 'FeatureCollection',
     features: ['A', 'B'].map(id => feature('Point', [0, 0], { id, title: id, sources: [{}] })),
   }) }));
@@ -110,4 +110,53 @@ test('overlapping observations remain selectable, filterable and hidden on ocean
   assert.equal(overlay.inspect({ x: 180, y: 90 }), false);
   overlay.update(true, day);
   assert.ok(find('#events-key').hidden);
+});
+
+const { earthquakes } = require('../map.js');
+function quake(id, time, mag, type = 'earthquake') {
+  return { id, properties: { type, time, mag, place: 'Test', magType: 'mw' },
+    geometry: { type: 'Point', coordinates: [24, 62, 12] } };
+}
+function feed(...features) {
+  return { type: 'FeatureCollection', metadata: { generated: end, count: features.length }, features };
+}
+
+test('USGS applies UTC boundaries, event type and magnitude, deduplicates IDs and credits source', t => {
+  t.mock.method(Date, 'now', () => end);
+  const data = earthquakes(feed(quake('a', start, 4.5), quake('b', end, 5), quake('c', start - 1, 5),
+    quake('d', start, 4.49), quake('e', start, 5, 'explosion'), quake('a', start, 4.6),
+    null, quake('f', end - 1, 5)), '2026-12-18');
+  assert.equal(data.rejected, 1);
+  assert.equal(data.count, 2);
+  const [[item]] = observations(data, start, end);
+  assert.equal(item.p.magnitudeValue, 4.6);
+  assert.equal(item.p.depthKm, 12);
+  assert.equal(item.p.sources[0].url, 'https://earthquake.usgs.gov/earthquakes/eventpage/a');
+  assert.equal(item.style[0], 'Q');
+  assert.throws(() => earthquakes(feed(null), '2026-12-18'));
+  assert.throws(() => earthquakes(feed(), '2026-12-10'));
+  assert.throws(() => earthquakes(feed(), '2026-12-19'));
+});
+
+test('one failed source preserves its file while the other publishes', async t => {
+  t.mock.method(console, 'error', () => {});
+  const fs = require('node:fs');
+  const { publish } = require('./update_events.js');
+  const folder = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'event-pair-'));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  t.mock.method(Date, 'now', () => end);
+  t.mock.method(global, 'setTimeout', fn => fn());
+  let nasaDown = true;
+  t.mock.method(global, 'fetch', async url => ({ ok: true, json: async () => {
+    if (url.includes('day.json')) return { day: '2026-12-18' };
+    if (url.includes('usgs.gov')) return nasaDown ? feed(quake('a', start, 5)) : {};
+    return nasaDown ? {} : { type: 'FeatureCollection', features: [] };
+  }}));
+  await publish(folder, true);
+  const read = () => JSON.parse(fs.readFileSync(folder + '/earthquakes.json'));
+  assert.equal(read().count, 1);
+  nasaDown = false;
+  await publish(folder, true);
+  assert.equal(read().count, 1);
+  assert.equal(JSON.parse(fs.readFileSync(folder + '/events.json')).count, 0);
 });

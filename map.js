@@ -49,7 +49,49 @@
     return [...groups.values()].map(group => group.sort((a, b) => a.time - b.time));
   }
 
-  if (typeof module !== 'undefined') module.exports = { observations };
+  const quakeFeed = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson';
+  function earthquakes(raw, day) {
+    const start = Date.parse(day), end = start + 86400000;
+    const generated = raw?.metadata?.generated;
+    if (raw?.type !== 'FeatureCollection' || !Array.isArray(raw.features) ||
+        !Number.isSafeInteger(generated) || generated < end || generated > Date.now() + 300000 ||
+        generated - start > 7 * 86400000 || raw.metadata.count !== raw.features.length)
+      throw Error('Incomplete USGS feed or period');
+    const events = new Map();
+    let rejected = 0;
+    for (const f of raw.features) {
+      const p = f?.properties;
+      if (p?.type && p.type !== 'earthquake') continue;
+      if (p?.type !== 'earthquake' || !Number.isSafeInteger(p.time) || !Number.isFinite(p.mag) ||
+          typeof f.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(f.id) ||
+          f.geometry?.type !== 'Point' || !Array.isArray(f.geometry.coordinates)) {
+        rejected++;
+        continue;
+      }
+      if (p.mag < 4.5 || p.time < start || p.time >= end) continue;
+      const [x, y, depth] = f.geometry.coordinates;
+      if (![x, y].every(Number.isFinite) || Math.abs(x) > 180 || Math.abs(y) > 90) {
+        rejected++;
+        continue;
+      }
+      events.set(f.id, {
+        type: 'Feature', geometry: { type: 'Point', coordinates: [x, y] },
+        properties: {
+          id: 'usgs:' + f.id, title: 'M ' + p.mag + ' · ' + (typeof p.place === 'string' ? p.place : 'Earthquake'),
+          date: new Date(p.time).toISOString(), magnitudeValue: p.mag,
+          magnitudeUnit: typeof p.magType === 'string' ? p.magType : '',
+          depthKm: Number.isFinite(depth) ? depth : null,
+          categories: [{ id: 'earthquakes', title: 'Earthquakes (M4.5+)' }],
+          sources: [{ id: 'U.S. Geological Survey', url: 'https://earthquake.usgs.gov/earthquakes/eventpage/' + f.id }]
+        }
+      });
+    }
+    if (rejected && !events.size) throw Error('Invalid USGS records');
+    return { day, type: 'FeatureCollection', retrieved: new Date(generated).toISOString(),
+      count: events.size, rejected, features: [...events.values()] };
+  }
+
+  if (typeof module !== 'undefined') module.exports = { observations, earthquakes, quakeFeed };
 
   async function retrieve(url) {
     const response = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(60000) });
@@ -69,20 +111,75 @@
     let hits = [], retry, attempts = 0;
     const current = () => period && dataset?.valid === period.valid;
 
+    let seismic, seismicPending, seismicFailed, seismicTimer, seismicAttempts = 0;
+    const seismicKey = 'budostack-usgs-v1';
+    function decodeQuakes(data) {
+      const { valid, end } = period;
+      const stamp = Date.parse(data.retrieved);
+      if (data.day !== valid.slice(0, 10) || !(stamp >= Date.parse(end)) || stamp > Date.now() + 300000)
+        throw Error('USGS period mismatch');
+      const groups = observations(data, Date.parse(valid), Date.parse(end));
+      if (groups.length !== data.count || groups.some(([i]) => i.category.id !== 'earthquakes' ||
+          !i.p.id.startsWith('usgs:') || !(i.p.magnitudeValue >= 4.5))) throw Error('Invalid USGS snapshot');
+      return { groups, retrieved: data.retrieved, rejected: data.rejected };
+    }
+    async function refreshQuakes() {
+      if (!enabled || !period || toggle.hidden || seismicPending === period.valid) return;
+      clearTimeout(seismicTimer);
+      const { valid } = period;
+      seismicPending = valid;
+      try {
+        let data, next;
+        try {
+          data = await retrieve('https://raw.githubusercontent.com/sensei-zenabi/suoranta/natural-events/earthquakes.json');
+          if (period?.valid !== valid) return;
+          next = decodeQuakes(data);
+        } catch (error) {
+          if (period?.valid !== valid || seismic) throw error;
+          data = earthquakes(await retrieve(quakeFeed), valid.slice(0, 10));
+          if (period?.valid !== valid) return;
+          next = decodeQuakes(data);
+        }
+        if (!seismic || next.retrieved >= seismic.retrieved) {
+          seismic = next;
+          try { localStorage.setItem(seismicKey, JSON.stringify(data)); } catch {}
+        }
+        seismicFailed = false;
+        seismicAttempts = 0;
+        record('USGS · ' + seismic.groups.length + ' earthquakes M4.5+ for ' + data.day);
+      } catch (error) {
+        if (period?.valid !== valid) return;
+        seismicFailed = true;
+        record('USGS · ' + error.message, 'FAIL');
+        if (seismicAttempts < 4) seismicTimer = setTimeout(refreshQuakes, 15000 * 2 ** seismicAttempts++);
+      } finally {
+        if (seismicPending === valid) seismicPending = undefined;
+        display();
+      }
+    }
+    function visibleSources() {
+      const nasa = current() ? dataset.groups : [];
+      return seismic ? nasa.filter(([i]) => i.category.id !== 'earthquakes').concat(seismic.groups) : nasa;
+    }
+    function summary(label, source, error) {
+      if (!source) return label + (error ? ' unavailable' : ' loading…');
+      return label + ' ' + source.groups.length + ' · ' + utc(source.retrieved) + ' UTC' +
+        (error ? ' · Saved' : '') + (source.direct ? ' · Direct' : '') +
+        (Date.now() - Date.parse(source.retrieved) > 10800000 ? ' · Delayed' : '') +
+        (source.rejected ? ' · Some records skipped' : '');
+    }
+
     function display() {
       key.hidden = toggle.hidden || !enabled;
       hits = [];
       categories.replaceChildren();
-      status.textContent = !period ? 'Waiting for map period' : !current()
-        ? failed ? 'Events unavailable' : 'Loading events…'
-        : (failed ? 'Refresh failed · Showing saved data · ' : '') +
-          (dataset.groups.length ? 'Tap a marker for details' : 'No observations for this period');
-      if (current()) {
-        status.textContent += ' · ' + dataset.groups.length + ' events · Retrieved ' +
-          utc(dataset.retrieved) + ' UTC' + (dataset.direct ? ' · Direct from NASA' : '') + (Date.now() - Date.parse(dataset.retrieved) > 3 * 3600000 ? ' · Delayed' : '') +
-          (dataset.rejected ? ' · Some records skipped' : '');
+      const groups = visibleSources();
+      status.textContent = !period ? 'Waiting for map period' :
+        summary('NASA', current() ? dataset : null, failed) + ' | ' + summary('USGS M4.5+', seismic, seismicFailed) +
+        (groups.length ? ' · Tap a marker for details' : current() && seismic ? ' · No observations for this period' : '');
+      if (groups.length) {
         const seen = new Set();
-        for (const [{ category, style }] of dataset.groups) {
+        for (const [{ category, style }] of groups) {
           if (seen.has(category.id)) continue;
           seen.add(category.id);
           const item = document.createElement('label');
@@ -160,12 +257,12 @@
     toggle.onclick = () => setEnabled(!enabled);
     function setEnabled(value) {
       enabled = value;
-      if (enabled) { attempts = 0; refresh(); }
+      if (enabled) { attempts = seismicAttempts = 0; refresh(); refreshQuakes(); }
       toggle.setAttribute('aria-pressed', String(enabled));
       toggle.querySelector('strong').textContent = enabled ? 'ON' : 'OFF';
       display();
     }
-    setInterval(refresh, 600000);
+    setInterval(() => { refresh(); refreshQuakes(); }, 600000);
 
     function update(ocean, snapshot) {
       const returning = toggle.hidden && !ocean;
@@ -175,18 +272,22 @@
       if (changed) {
         failed = false;
         attempts = 0;
+        seismic = undefined;
+        seismicFailed = false;
+        seismicAttempts = 0;
         dataset = undefined;
         if (period) {
+          try { seismic = decodeQuakes(JSON.parse(localStorage.getItem(seismicKey))); } catch {}
           try { dataset = decode(JSON.parse(localStorage.getItem(cacheKey))); } catch {}
         }
       }
-      if (changed || returning) refresh();
+      if (changed || returning) { refresh(); refreshQuakes(); }
       display();
     }
 
     function draw(ctx, left, right, top, factor) {
       hits = [];
-      if (!enabled || !current() || !(factor > 0)) return;
+      if (!enabled || (!current() && !seismic) || !(factor > 0)) return;
       ctx.save();
       try {
         ctx.translate(left, top);
@@ -229,7 +330,7 @@
             hits.push({ shape, polygon, item });
           }
         }
-        for (const group of dataset.groups) {
+        for (const group of visibleSources()) {
           if (hidden.has(group[0].category.id)) continue;
           const track = group.filter(item => !item.rings);
           if (track.length > 1) path([track.map(i => i.point)], false, track.at(-1));
@@ -314,13 +415,15 @@
       selection = item;
       const { p, time, category } = item;
       const links = info.querySelector('div');
+      const usgs = p.id.startsWith('usgs:');
       const url = api + encodeURIComponent(p.id);
       function render(measurement, sources) {
         const value = measurement?.magnitudeValue;
         info.querySelector('p').textContent = category.title + '\n' + utc(time) + ' UTC' +
-          (value == null ? '' : '\nMagnitude ' + value + ' ' + (measurement.magnitudeUnit || ''));
+          (value == null ? '' : '\nMagnitude ' + value + ' ' + (measurement.magnitudeUnit || '')) +
+          (usgs && Number.isFinite(p.depthKm) ? '\nDepth ' + p.depthKm + ' km' : '');
         links.replaceChildren();
-        for (const source of [...(Array.isArray(sources) ? sources : []), { id: 'NASA EONET', url }]) {
+        for (const source of [...(Array.isArray(sources) ? sources : []), usgs ? null : { id: 'NASA EONET', url }]) {
           if (typeof source?.url !== 'string' || !/^https?:\/\//i.test(source?.url)) continue;
           const a = document.createElement('a');
           a.href = source.url.replaceAll('&amp;', '&');
@@ -333,7 +436,7 @@
       info.querySelector('h2').textContent = p.title;
       render(p, p.sources);
       info.showModal();
-      if (p.geometryDates || !p.sources?.length) {
+      if (!usgs && (p.geometryDates || !p.sources?.length)) {
         try {
           const details = await retrieve(url);
           const measurement = details.geometry.find(g => Date.parse(g.date) === time);

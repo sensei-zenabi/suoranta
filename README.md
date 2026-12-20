@@ -23,3 +23,5 @@ The independent natural-events workflow reads the published atmosphere day, retr
 
 The enabled overlay checks the shared snapshot every ten minutes and caches one validated day locally. Only matching UTC observations are displayed. Marker details can request additional NASA metadata. Run node --test tools/test_events.js offline.
 If no matching shared or saved snapshot exists, a direct NASA request bridges the publication delay.
+
+Credit: U.S. Geological Survey, https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php. The workflow independently validates earthquakes.json for M4.5+ earthquakes during the published atmosphere day. A matching USGS dataset replaces NASA earthquake records to prevent duplicates. Only factual fields and links are retained. The source timestamp is the feed generation time.

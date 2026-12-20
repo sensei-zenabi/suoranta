@@ -1,5 +1,5 @@
 const fs = require('node:fs');
-const { observations } = require('../map.js');
+const { observations, earthquakes, quakeFeed } = require('../map.js');
 
 async function request(url, validate) {
   for (let attempt = 0; ; attempt++) {
@@ -15,12 +15,34 @@ async function request(url, validate) {
   }
 }
 
-async function publish(folder) {
+async function publish(folder, both = false) {
   const day = await request('https://www.budostack.com/data/day.json?t=' + Date.now(), info => {
     const day = info.layers?.latest ?? info.day;
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(Date.parse(day))) throw Error('Invalid day');
     return day;
   });
+  if (!both) return publishNasa(folder, day);
+  const results = await Promise.allSettled([publishNasa(folder, day), publishQuakes(folder, day)]);
+  for (const result of results) {
+    if (result.status === 'rejected') console.error('::warning::' + result.reason.message);
+  }
+  if (results.every(r => r.status === 'rejected')) throw Error('Both event sources failed');
+}
+
+async function publishQuakes(folder, day) {
+  const filename = folder + '/earthquakes.json';
+  const previous = fs.existsSync(filename) ? JSON.parse(fs.readFileSync(filename)) : null;
+  const result = await request(quakeFeed, raw => {
+    const data = earthquakes(raw, day);
+    if (previous?.day > day || (previous?.day === day && (previous.retrieved > data.retrieved ||
+        (previous.count && !data.count)))) throw Error('Refusing to regress USGS snapshot');
+    return data;
+  });
+  console.log(day, result.count, 'USGS earthquakes, skipped', result.rejected);
+  fs.writeFileSync(filename, JSON.stringify(result) + '\n');
+}
+
+async function publishNasa(folder, day) {
   const start = Date.parse(day);
   const end = start + 86400000;
   const filename = folder + '/events.json';
@@ -45,7 +67,7 @@ async function publish(folder) {
   console.log(day, result.count, 'events, skipped', result.rejected);
   fs.writeFileSync(filename, JSON.stringify(result) + '\n');
 }
-if (require.main === module) publish(process.argv[2]).catch(error => {
+if (require.main === module) publish(process.argv[2], true).catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

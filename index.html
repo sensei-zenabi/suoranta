@@ -11,7 +11,7 @@
   <script defer src="assets/world.js"></script>
   <script defer src="data/latest.js"></script>
   <script defer src="flow.js"></script>
-  <script defer src="map.js?v=events2"></script>
+  <script defer src="map.js?v=events3"></script>
 </head>
 <body>
   <header class="masthead">
@@ -90,6 +90,7 @@
         </div>
         <div id="events-key" hidden>
           <a href="https://eonet.gsfc.nasa.gov/" target="_blank" rel="noopener">NASA EONET</a>
+          <a href="https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php" target="_blank" rel="noopener">USGS</a>
           <span id="events-status" role="status"></span>
           <span id="events-categories"></span>
         </div>
@@ -120,6 +121,7 @@
     <section class="methodology" id="methodology" aria-labelledby="method-title">
       <h2 id="method-title">About the data</h2>
       <div id="atmosphere-method">
+        <p><strong>Earthquakes.</strong> Credit: <a href="https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php">U.S. Geological Survey</a>. BUDOSTACK filters the seven-day feed by earthquake origin time within the map’s UTC period and magnitude 4.5 or greater. Q marks an epicenter. The USGS timestamp shows when the feed was generated. Locations, depths and magnitudes may change after review. If USGS data is unavailable, NASA observations may still appear. This independent visualization is not an official alert service.</p>
         <p><strong>Natural events.</strong> NASA EONET reports selected observations during the displayed UTC day. Reports may arrive late. Ongoing events without a new observation are omitted. An empty map does not mean there were no hazards. Use official local alerts for safety decisions. Numbers group nearby observations. Select a group for details or use the category checkboxes to filter markers.</p>
         <p><strong>Air temperature.</strong> The map shows daily temperature anomalies 2 meters above land and ocean for the displayed UTC period. An anomaly of +2 °C means the daily mean was 2 °C above the 1991–2020 average for that location and calendar date.</p>
         <p><strong>Daily estimates.</strong> NOAA’s Global Forecast System (GFS) provides 24 hourly estimates of air temperature and wind for each day. The historical reference uses NOAA’s CFSR and CFSv2 temperatures on the same 0.25° grid. The 29 February reference uses leap years only.</p>

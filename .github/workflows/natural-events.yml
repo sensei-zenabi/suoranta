@@ -46,6 +46,9 @@ jobs:
       - name: Publish only validated data
         working-directory: cache
         run: |
-          git add events.json
-          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Refresh NASA observations"
+          for file in events.json earthquakes.json; do
+            if test -f "$file"; then git add "$file"; fi
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Refresh natural event observations"
           git push origin HEAD:refs/heads/natural-events
