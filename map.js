@@ -1,4 +1,277 @@
+// NASA EONET observations and optional map overlay.
 {
+  const api = 'https://eonet.gsfc.nasa.gov/api/v3/events/';
+  const styles = new Map(Object.entries({
+    wildfires: ['F', '#ff975d'], floods: ['W', '#75caff'], severeStorms: ['S', '#dbacff'],
+    seaLakeIce: ['I', '#bbffff'], volcanoes: ['V', '#ff7682'], earthquakes: ['Q', '#ffc569'],
+    drought: ['D', '#e9c485'], dustHaze: ['H', '#e1d1ae'], landslides: ['L', '#dda98a'],
+    snow: ['N', '#fff'], tempExtremes: ['T', '#ff99d9'], waterColor: ['C', '#66edcc'],
+    manmade: ['M', '#bdc6d6'], other: ['O', '#c4f98b'],
+  }));
+
+  function observations(data, start, end) {
+    if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw Error('Invalid collection');
+    const groups = new Map();
+    for (const { properties: p, geometry: g } of data.features) {
+      const category = p.categories[0];
+      if (typeof p.id !== 'string' || typeof p.title !== 'string' || typeof category?.title !== 'string' ||
+          !Array.isArray(g.coordinates) || !g.coordinates.length) throw Error('Invalid event');
+      function add(point, date, rings) {
+        // EONET geometryDates uses UTC without a timezone suffix.
+        const time = Date.parse(typeof date === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(date)
+          ? date.replace(' ', 'T') + 'Z' : date);
+        const valid = xy => Array.isArray(xy) && Number.isFinite(xy[0]) && Number.isFinite(xy[1]) &&
+          Math.abs(xy[0]) <= 180 && Math.abs(xy[1]) <= 90;
+        if (!Number.isFinite(time) || !valid(point) || rings?.some(r => r.length < 4 || !r.every(valid)))
+          throw Error('Invalid observation');
+        if (time < start || time >= end) return;
+        if (!groups.has(p.id)) groups.set(p.id, []);
+        groups.get(p.id).push({ p, category, time, point, rings, style: styles.get(category.id) || ['?', '#fff'] });
+      }
+      const coords = g.coordinates;
+      switch (g.type) {
+        case 'Point': add(coords, p.date); break;
+        case 'Polygon': add(coords[0][0], p.date, coords); break;
+        case 'MultiPolygon': coords.forEach(rings => add(rings[0][0], p.date, rings)); break;
+        case 'LineString':
+        case 'MultiPoint':
+          coords.forEach((point, i) => add(point, p.geometryDates?.[i] ?? p.date));
+          break;
+        default: throw Error('Unsupported geometry');
+      }
+    }
+    return [...groups.values()].map(group => group.sort((a, b) => a.time - b.time));
+  }
+
+  if (typeof module !== 'undefined') module.exports = { observations };
+
+  async function retrieve(url) {
+    const response = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(60000) });
+    if (!response.ok) throw Error('HTTP ' + response.status);
+    return response.json();
+  }
+
+  globalThis.createNaturalEvents = ({ record, scheduleDraw, projectLatitude, worldWidth, utc }) => {
+    const toggle = document.querySelector('#events-toggle');
+    const key = document.querySelector('#events-key');
+    const status = document.querySelector('#events-status');
+    const categories = document.querySelector('#events-categories');
+    const info = document.querySelector('#event-info');
+    let enabled = false, period, dataset, pending, failed = false;
+    let hits = [];
+    const current = () => period && dataset?.valid === period.valid;
+
+    function display() {
+      key.hidden = toggle.hidden || !enabled;
+      hits = [];
+      categories.replaceChildren();
+      status.textContent = !period ? 'Waiting for map period' : !current()
+        ? failed ? 'Events unavailable' : 'Loading events…'
+        : (failed ? 'Refresh failed · Showing saved data · ' : '') +
+          (dataset.groups.length ? 'Tap a marker for details' : 'No observations for this period');
+      if (current()) {
+        const seen = new Set();
+        for (const [{ category, style }] of dataset.groups) {
+          if (seen.has(category.id)) continue;
+          seen.add(category.id);
+          const item = document.createElement('span');
+          const badge = document.createElement('b');
+          badge.textContent = style[0];
+          badge.style.background = style[1];
+          item.append(badge, ' ' + category.title);
+          categories.append(item);
+        }
+      }
+      scheduleDraw();
+    }
+
+    async function refresh() {
+      if (!period || pending === period.valid) return;
+      const { valid, end } = period;
+      pending = valid;
+      const day = valid.slice(0, 10);
+      try {
+        const data = await retrieve(api + 'geojson?status=all&start=' + day + '&end=' + end.slice(0, 10));
+        const groups = observations(data, Date.parse(valid), Date.parse(end));
+        if (period?.valid !== valid) return;
+        dataset = { valid, groups };
+        failed = false;
+        record(`NASA EONET · ${groups.length} events for ${day}`);
+      } catch (error) {
+        if (period?.valid !== valid) return;
+        failed = true;
+        record(`NASA EONET retrieval failed for ${day} · ${error.message}` +
+          (current() ? ' · Last successful data retained' : ''), 'FAIL');
+      } finally {
+        if (pending === valid) pending = undefined;
+        display();
+      }
+    }
+
+    toggle.hidden = false;
+    toggle.onclick = () => setEnabled(!enabled);
+    function setEnabled(value) {
+      enabled = value;
+      toggle.setAttribute('aria-pressed', String(enabled));
+      toggle.querySelector('strong').textContent = enabled ? 'ON' : 'OFF';
+      display();
+    }
+    setInterval(refresh, 3600000);
+
+    function update(ocean, snapshot) {
+      toggle.hidden = ocean;
+      const changed = period?.valid !== snapshot?.valid;
+      period = snapshot;
+      if (changed) {
+        failed = false;
+        refresh();
+      }
+      display();
+    }
+
+    function draw(ctx, left, right, top, factor) {
+      hits = [];
+      if (!enabled || !current() || !(factor > 0)) return;
+      ctx.save();
+      try {
+        ctx.translate(left, top);
+        ctx.scale(1 / factor, 1 / factor);
+        const span = worldWidth * factor;
+        const width = (right - left) * factor;
+        const markers = [];
+        const projectX = lon => ((lon + 180) * worldWidth / 360 - left) * factor;
+        const projectY = lat => (projectLatitude(lat) - top) * factor;
+        // Unwrap successive vertices across the date line, then repeat visible copies.
+        function path(lines, polygon, item) {
+          let min = Infinity, max = -Infinity;
+          const origin = projectX(lines[0][0][0]);
+          const projected = lines.map(line => {
+            let previous = origin;
+            return line.map(([lon, lat]) => {
+              const x = projectX(lon);
+              previous = x + Math.round((previous - x) / span) * span;
+              min = Math.min(min, previous);
+              max = Math.max(max, previous);
+              return [previous, projectY(lat)];
+            });
+          });
+          for (let offset = -Math.floor(max / span) * span; min + offset <= width; offset += span) {
+            const shape = new Path2D();
+            for (const line of projected) {
+              line.forEach(([x, y], i) => i ? shape.lineTo(x + offset, y) : shape.moveTo(x + offset, y));
+              if (polygon) shape.closePath();
+            }
+            if (polygon) {
+              ctx.fillStyle = item.style[1] + '55';
+              ctx.fill(shape, 'evenodd');
+            }
+            ctx.strokeStyle = '#10191f';
+            ctx.lineWidth = 4;
+            ctx.stroke(shape);
+            ctx.strokeStyle = item.style[1];
+            ctx.lineWidth = 2;
+            ctx.stroke(shape);
+            hits.push({ shape, polygon, item });
+          }
+        }
+        for (const group of dataset.groups) {
+          const track = group.filter(item => !item.rings);
+          if (track.length > 1) path([track.map(i => i.point)], false, track.at(-1));
+          for (const item of group) {
+            if (item.rings) path(item.rings, true, item);
+            const [lon, lat] = item.point;
+            const y = projectY(lat);
+            const first = projectX(lon);
+            for (let x = first - Math.floor((first + 10) / span) * span; x <= width + 10; x += span)
+              markers.push({ x, y, item });
+          }
+        }
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#10191f';
+        for (const marker of markers) {
+          const { x, y, item } = marker;
+          ctx.beginPath();
+          ctx.arc(x, y, 9, 0, Math.PI * 2);
+          ctx.fillStyle = item.style[1];
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#10191f';
+          ctx.fillText(item.style[0], x, y);
+          hits.push(marker);
+        }
+      } catch {
+        hits = [];
+        record('NASA EONET drawing failed', 'FAIL');
+        setEnabled(false);
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    const probe = document.createElement('canvas').getContext('2d');
+    probe.lineWidth = 16;
+    function inspect({ x, y }) {
+      let nearest = 20, selected;
+      for (const hit of hits) {
+        if (hit.shape) {
+          if ((hit.polygon && probe.isPointInPath(hit.shape, x, y, 'evenodd')) ||
+              probe.isPointInStroke(hit.shape, x, y)) selected = hit.item;
+        } else {
+          const distance = Math.hypot(x - hit.x, y - hit.y);
+          if (distance <= nearest) {
+            nearest = distance;
+            selected = hit.item;
+          }
+        }
+      }
+      if (!selected) return false;
+      showDetails(selected);
+      return true;
+    }
+
+    let selection;
+    async function showDetails(item) {
+      selection = item;
+      const { p, time, category } = item;
+      const links = info.querySelector('div');
+      const url = api + encodeURIComponent(p.id);
+      function render(measurement, sources) {
+        const value = measurement?.magnitudeValue;
+        info.querySelector('p').textContent = category.title + '\n' + utc(time) + ' UTC' +
+          (value == null ? '' : '\nMagnitude ' + value + ' ' + (measurement.magnitudeUnit || ''));
+        links.replaceChildren();
+        for (const source of [...(Array.isArray(sources) ? sources : []), { id: 'NASA EONET', url }]) {
+          if (typeof source?.url !== 'string' || !/^https?:\/\//i.test(source?.url)) continue;
+          const a = document.createElement('a');
+          a.href = source.url.replaceAll('&amp;', '&');
+          a.textContent = source.id || 'Original source';
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          links.append(a);
+        }
+      }
+      info.querySelector('h2').textContent = p.title;
+      render(p, p.sources);
+      info.showModal();
+      if (p.geometryDates || !p.sources?.length) {
+        try {
+          const details = await retrieve(url);
+          const measurement = details.geometry.find(g => Date.parse(g.date) === time);
+          if (selection === item) render(measurement ?? p, details.sources ?? p.sources);
+          record('NASA EONET details retrieved · ' + p.id);
+        } catch {
+          record('NASA EONET details unavailable · ' + p.id, 'FAIL');
+        }
+      }
+    }
+    return { update, draw, inspect };
+  };
+}
+
+if (typeof document !== "undefined") {
   const activity = document.querySelector('#activity');
   const list = document.querySelector('#activity-list');
   const filter = document.querySelector('#activity-filter');
@@ -307,6 +580,7 @@
       overlay.restore();
     }
     if (ocean) overlay.restore();
+    else naturalEvents?.draw(ctx, left, right, top, factor);
     ctx.restore();
   }
 
@@ -485,14 +759,26 @@
     }
   });
 
+  let naturalEvents;
+  try {
+    naturalEvents = globalThis.createNaturalEvents?.({ record, scheduleDraw, projectLatitude, worldWidth, utc });
+  } catch {
+    record('NASA EONET overlay unavailable', 'FAIL');
+  }
+
+  function inspectTap(point) {
+    if (!isOcean() && naturalEvents?.inspect(point)) tooltip.hidden = true;
+    else inspect(point, true);
+  }
+
   function finishPointer(event) {
     const start = points.get(event.pointerId);
     if (!points.delete(event.pointerId)) return;
     if (!points.size) {
       if (event.type === 'pointerup' && !dragged) {
         const end = screenPoint(event);
-        if (event.pointerType !== 'touch') inspect(end, true);
-        else if (withinTap(start, end)) inspect(start, true);
+        if (event.pointerType !== 'touch') inspectTap(end);
+        else if (withinTap(start, end)) inspectTap(start);
       }
       canvas.classList.remove('dragging');
     }
@@ -739,6 +1025,7 @@
 
   function showSnapshot() {
     snapshot = mode.snapshot;
+    naturalEvents?.update(isOcean(), modes.atmosphere.snapshot);
     document.querySelector('#map-source').textContent = snapshot?.sstSource === 'RTOFS'
       ? 'NOAA RTOFS · Model estimate' : mode.source;
     const mean = snapshot?.globalMean;

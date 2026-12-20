@@ -151,3 +151,16 @@ canvas.dragging { cursor: grabbing; }
   #activity { font-size: .73rem; }
   .mode-selector button { padding-inline: 5px; }
 }
+
+#events-toggle { top: 55px; }
+#events-key { padding: 10px 16px; border-bottom: 1px solid var(--rule); font: .78rem/1.8 var(--mono); }
+.show-logs #events-key { display: none; }
+#events-key a, #event-info a { color: var(--accent); margin-right: 1em; }
+#events-categories { display: flex; flex-wrap: wrap; gap: 0 16px; }
+#events-categories b { display: inline-block; text-align: center; width: 18px; line-height: 18px; border-radius: 50%; color: #10191f; }
+#event-info { width: min(390px, 90vw); background: var(--panel); color: var(--text); border: 1px solid var(--rule); border-radius: 10px; overflow-wrap: anywhere; }
+#event-info::backdrop { background: #04101888; }
+#event-info button { float: right; width: 40px; height: 40px; cursor: pointer; font-size: 20px; color: inherit; background: transparent; border: 0; }
+#event-info h2 { font-size: 1.1rem; margin: 8px 44px 12px 0; }
+#event-info p { white-space: pre-line; font: .86rem/1.7 var(--mono); }
+#event-info a { display: inline-block; padding-block: 10px; }
