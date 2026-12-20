@@ -19,6 +19,7 @@ Install requirements.txt with Python 3.12. Run python tools/test_pipeline.py and
 
 ## Natural Events
 
-The ATMOSPHERE map requests [NASA EONET v3 GeoJSON](https://eonet.gsfc.nasa.gov/api/v3/events/geojson) for open and closed events when the daily period loads or changes, then hourly in the browser tab. The toggle starts off and controls visibility. Only observations within the displayed UTC day are shown. Tap a marker to see its sources. Tracks can require an additional EONET detail request.
+The independent natural-events workflow reads the published atmosphere day, retries NASA EONET v3 GeoJSON requests and publishes events.json on the natural-events branch hourly. Failed runs leave the previous version intact. A new day may wait until the next run. Manual recovery uses Run workflow on main. NOAA publication has no dependency on this job.
 
-LOGS records retrievals under TAB. A failed refresh keeps the last successful result in memory for the same period. Reloading clears it. Run `node --test tools/test_events.js` for offline observation tests.
+The enabled overlay checks the shared snapshot every ten minutes and caches one validated day locally. Only matching UTC observations are displayed. Marker details can request additional NASA metadata. Run node --test tools/test_events.js offline.
+If no matching shared or saved snapshot exists, a direct NASA request bridges the publication delay.

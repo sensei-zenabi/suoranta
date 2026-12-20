@@ -164,3 +164,7 @@ canvas.dragging { cursor: grabbing; }
 #event-info h2 { font-size: 1.1rem; margin: 8px 44px 12px 0; }
 #event-info p { white-space: pre-line; font: .86rem/1.7 var(--mono); }
 #event-info a { display: inline-block; padding-block: 10px; }
+#event-info div button { float: none; display: block; width: 100%; height: auto; min-height: 44px; padding: 8px; text-align: left; font: inherit; border-top: 1px solid var(--rule); }
+#event-info div button:hover { color: var(--accent); }
+#events-categories label { cursor: pointer; padding: 6px 0; }
+#events-categories input { vertical-align: middle; margin-right: 6px; }

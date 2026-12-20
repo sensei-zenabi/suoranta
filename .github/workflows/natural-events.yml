@@ -1,0 +1,51 @@
+name: Refresh natural events
+on:
+  push:
+    branches: [main]
+    paths:
+      - map.js
+      - tools/*events*.js
+      - .github/workflows/natural-events.yml
+  schedule:
+    - cron: '13 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: natural-events
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test tools/test_events.js
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and validate observations
+        run: |
+          set -eu
+          if git ls-remote --exit-code origin refs/heads/natural-events; then
+            git fetch --depth=1 origin refs/heads/natural-events
+            git worktree add --detach cache FETCH_HEAD
+          else
+            test "$?" = 2
+            git worktree add --detach cache HEAD
+            git -C cache switch --orphan natural-events
+          fi
+          node tools/update_events.js cache
+      - name: Publish only validated data
+        working-directory: cache
+        run: |
+          git add events.json
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Refresh NASA observations"
+          git push origin HEAD:refs/heads/natural-events

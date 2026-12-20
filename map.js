@@ -12,10 +12,11 @@
   function observations(data, start, end) {
     if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw Error('Invalid collection');
     const groups = new Map();
-    for (const { properties: p, geometry: g } of data.features) {
+    function parse({ properties: p, geometry: g }) {
       const category = p.categories[0];
       if (typeof p.id !== 'string' || typeof p.title !== 'string' || typeof category?.title !== 'string' ||
           !Array.isArray(g.coordinates) || !g.coordinates.length) throw Error('Invalid event');
+      const accepted = [];
       function add(point, date, rings) {
         // EONET geometryDates uses UTC without a timezone suffix.
         const time = Date.parse(typeof date === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(date)
@@ -25,8 +26,7 @@
         if (!Number.isFinite(time) || !valid(point) || rings?.some(r => r.length < 4 || !r.every(valid)))
           throw Error('Invalid observation');
         if (time < start || time >= end) return;
-        if (!groups.has(p.id)) groups.set(p.id, []);
-        groups.get(p.id).push({ p, category, time, point, rings, style: styles.get(category.id) || ['?', '#fff'] });
+        accepted.push({ p, category, time, point, rings, style: styles.get(category.id) || ['?', '#fff'] });
       }
       const coords = g.coordinates;
       switch (g.type) {
@@ -39,7 +39,13 @@
           break;
         default: throw Error('Unsupported geometry');
       }
+      if (accepted.length) groups.set(p.id, (groups.get(p.id) || []).concat(accepted));
     }
+    let rejected = 0;
+    for (const feature of data.features) {
+      try { parse(feature); } catch { rejected++; }
+    }
+    if (rejected && !groups.size) throw Error('No usable observations');
     return [...groups.values()].map(group => group.sort((a, b) => a.time - b.time));
   }
 
@@ -58,7 +64,9 @@
     const categories = document.querySelector('#events-categories');
     const info = document.querySelector('#event-info');
     let enabled = false, period, dataset, pending, failed = false;
-    let hits = [];
+    const hidden = new Set();
+    const cacheKey = 'budostack-eonet-v2';
+    let hits = [], retry, attempts = 0;
     const current = () => period && dataset?.valid === period.valid;
 
     function display() {
@@ -70,11 +78,24 @@
         : (failed ? 'Refresh failed · Showing saved data · ' : '') +
           (dataset.groups.length ? 'Tap a marker for details' : 'No observations for this period');
       if (current()) {
+        status.textContent += ' · ' + dataset.groups.length + ' events · Retrieved ' +
+          utc(dataset.retrieved) + ' UTC' + (dataset.direct ? ' · Direct from NASA' : '') + (Date.now() - Date.parse(dataset.retrieved) > 3 * 3600000 ? ' · Delayed' : '') +
+          (dataset.rejected ? ' · Some records skipped' : '');
         const seen = new Set();
         for (const [{ category, style }] of dataset.groups) {
           if (seen.has(category.id)) continue;
           seen.add(category.id);
-          const item = document.createElement('span');
+          const item = document.createElement('label');
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.checked = !hidden.has(category.id);
+          input.onchange = () => {
+            if (input.checked) hidden.delete(category.id);
+            else hidden.add(category.id);
+            hits = [];
+            scheduleDraw();
+          };
+          item.append(input);
           const badge = document.createElement('b');
           badge.textContent = style[0];
           badge.style.background = style[1];
@@ -85,23 +106,50 @@
       scheduleDraw();
     }
 
-    async function refresh() {
-      if (!period || pending === period.valid) return;
+    function decode(data) {
       const { valid, end } = period;
+      const timestamp = Date.parse(data.retrieved);
+      if (data.day !== valid.slice(0, 10) || !(timestamp >= Date.parse(end)) ||
+          timestamp > Date.now() + 300000) throw Error('Wrong event period or timestamp');
+      const groups = observations(data, Date.parse(valid), Date.parse(end));
+      if (groups.length !== data.count || (!groups.length && current() && dataset.groups.length))
+        throw Error('Inconsistent event count');
+      return { valid, groups, direct: data.direct, retrieved: data.retrieved, rejected: data.rejected };
+    }
+
+    async function refresh() {
+      if (!period || !enabled || toggle.hidden || pending === period.valid) return;
+      clearTimeout(retry);
+      const { valid } = period;
       pending = valid;
-      const day = valid.slice(0, 10);
       try {
-        const data = await retrieve(api + 'geojson?status=all&start=' + day + '&end=' + end.slice(0, 10));
-        const groups = observations(data, Date.parse(valid), Date.parse(end));
-        if (period?.valid !== valid) return;
-        dataset = { valid, groups };
+        let data, next;
+        try {
+          data = await retrieve('https://raw.githubusercontent.com/sensei-zenabi/suoranta/natural-events/events.json');
+          if (period?.valid !== valid) return;
+          next = decode(data);
+        } catch (error) {
+          if (period?.valid !== valid || current()) throw error;
+          record('NASA EONET · Shared snapshot unavailable · Trying NASA directly', 'FAIL');
+          const day = valid.slice(0, 10);
+          const raw = await retrieve(api + 'geojson?status=all&start=' + day + '&end=' + period.end.slice(0, 10));
+          if (period?.valid !== valid) return;
+          const count = observations(raw, Date.parse(valid), Date.parse(period.end)).length;
+          data = { ...raw, day, count, retrieved: new Date().toISOString(), direct: true };
+          next = decode(data);
+        }
+        if (!current() || dataset.direct || next.retrieved >= dataset.retrieved) {
+          dataset = next;
+          try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+        }
+        attempts = 0;
         failed = false;
-        record(`NASA EONET · ${groups.length} events for ${day}`);
+        record('NASA EONET · ' + dataset.groups.length + ' events for ' + data.day);
       } catch (error) {
         if (period?.valid !== valid) return;
         failed = true;
-        record(`NASA EONET retrieval failed for ${day} · ${error.message}` +
-          (current() ? ' · Last successful data retained' : ''), 'FAIL');
+        record('NASA EONET · ' + error.message + (current() ? ' · Saved data retained' : ''), 'FAIL');
+        if (attempts < 4) retry = setTimeout(refresh, 15000 * 2 ** attempts++);
       } finally {
         if (pending === valid) pending = undefined;
         display();
@@ -112,20 +160,27 @@
     toggle.onclick = () => setEnabled(!enabled);
     function setEnabled(value) {
       enabled = value;
+      if (enabled) { attempts = 0; refresh(); }
       toggle.setAttribute('aria-pressed', String(enabled));
       toggle.querySelector('strong').textContent = enabled ? 'ON' : 'OFF';
       display();
     }
-    setInterval(refresh, 3600000);
+    setInterval(refresh, 600000);
 
     function update(ocean, snapshot) {
+      const returning = toggle.hidden && !ocean;
       toggle.hidden = ocean;
       const changed = period?.valid !== snapshot?.valid;
       period = snapshot;
       if (changed) {
         failed = false;
-        refresh();
+        attempts = 0;
+        dataset = undefined;
+        if (period) {
+          try { dataset = decode(JSON.parse(localStorage.getItem(cacheKey))); } catch {}
+        }
       }
+      if (changed || returning) refresh();
       display();
     }
 
@@ -175,6 +230,7 @@
           }
         }
         for (const group of dataset.groups) {
+          if (hidden.has(group[0].category.id)) continue;
           const track = group.filter(item => !item.rings);
           if (track.length > 1) path([track.map(i => i.point)], false, track.at(-1));
           for (const item of group) {
@@ -191,15 +247,21 @@
         ctx.textBaseline = 'middle';
         ctx.lineWidth = 2;
         ctx.strokeStyle = '#10191f';
+        const clusters = [];
         for (const marker of markers) {
+          const nearby = clusters.find(c => Math.hypot(c.x - marker.x, c.y - marker.y) < 19);
+          if (nearby) nearby.items.push(marker.item);
+          else clusters.push({ ...marker, items: [marker.item] });
+        }
+        for (const marker of clusters) {
           const { x, y, item } = marker;
           ctx.beginPath();
           ctx.arc(x, y, 9, 0, Math.PI * 2);
-          ctx.fillStyle = item.style[1];
+          ctx.fillStyle = marker.items.length > 1 ? "#ffffff" : item.style[1];
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = '#10191f';
-          ctx.fillText(item.style[0], x, y);
+          ctx.fillText(marker.items.length > 1 ? String(marker.items.length) : item.style[0], x, y, 16);
           hits.push(marker);
         }
       } catch {
@@ -218,17 +280,32 @@
       for (const hit of hits) {
         if (hit.shape) {
           if ((hit.polygon && probe.isPointInPath(hit.shape, x, y, 'evenodd')) ||
-              probe.isPointInStroke(hit.shape, x, y)) selected = hit.item;
+              probe.isPointInStroke(hit.shape, x, y)) selected = hit.items || [hit.item];
         } else {
           const distance = Math.hypot(x - hit.x, y - hit.y);
           if (distance <= nearest) {
             nearest = distance;
-            selected = hit.item;
+            selected = hit.items || [hit.item];
           }
         }
       }
       if (!selected) return false;
-      showDetails(selected);
+      if (selected.length === 1) showDetails(selected[0]);
+      else {
+        selection = null;
+        info.querySelector('h2').textContent = selected.length + ' observations';
+        info.querySelector('p').textContent = 'Select an observation';
+        const list = info.querySelector('div');
+        list.replaceChildren();
+        for (const item of selected) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = item.p.title + ' · ' + utc(item.time) + ' UTC';
+          button.onclick = () => { info.close(); showDetails(item); };
+          list.append(button);
+        }
+        info.showModal();
+      }
       return true;
     }
 
