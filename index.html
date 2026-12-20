@@ -11,7 +11,7 @@
   <script defer src="assets/world.js"></script>
   <script defer src="data/latest.js"></script>
   <script defer src="flow.js"></script>
-  <script defer src="map.js?v=solar-borders1"></script>
+  <script defer src="map.js?v=snow1"></script>
 </head>
 <body>
   <header class="masthead">
@@ -78,6 +78,7 @@
               <dt id="tip-temperature-label">Mean temperature</dt><dd id="tip-temperature"></dd>
               <dt>Temperature anomaly</dt><dd id="tip-anomaly"></dd>
               <div id="tip-solar" hidden><dt>Mean solar flux</dt><dd></dd></div>
+              <div id="tip-snow" hidden><dt>Snow depth</dt><dd></dd></div>
               <div id="tip-ice" hidden><dt>Sea ice cover</dt><dd></dd></div>
               <div id="tip-wind" hidden>
                 <dt id="tip-speed-label">Mean wind speed</dt><dd id="tip-wind-speed"></dd>
@@ -92,7 +93,7 @@
           <button type="button" id="wind-toggle" aria-label="Wind overlay" aria-pressed="false" disabled><span id="flow-label">WIND</span> <strong id="wind-state">OFF</strong></button>
           <button type="button" id="solar-toggle" aria-pressed="false">Solar radiation <strong>OFF</strong></button>
           <button type="button" id="events-toggle" aria-pressed="false" hidden>Natural Events <strong>OFF</strong></button>
-          <button type="button" id="ice-toggle" aria-pressed="false" hidden>Sea ice <strong>OFF</strong></button>
+          <button type="button" id="ice-toggle" aria-pressed="false" hidden>Snow &amp; Ice <strong>OFF</strong></button>
           <span id="surface-status" role="status"></span>
         </div>
         <div id="events-key" hidden>
@@ -155,6 +156,7 @@
         <p><strong>Sea surface temperature.</strong> The map compares NOAA’s daily sea surface temperature analysis (OISST v2.1) with the 1991–2020 average for the same location and calendar date. An anomaly of −2 °C means the surface was 2 °C cooler than average.</p>
         <p><strong>Provisional model estimate.</strong> When OISST is unavailable, BUDOSTACK averages 24 hourly NOAA RTOFS surface temperatures against the same OISST reference. Model bias can affect the anomaly. OISST replaces the estimate when available for the latest target day. Each map retains its own UTC period.</p>
         <p><strong>Daily reference.</strong> NOAA’s Physical Sciences Laboratory provides daily averages on a 0.25° grid. The 29 February reference is the mean of 28 February and 1 March. NOAA may revise preliminary temperatures.</p>
+        <p><strong>Land snow.</strong> BUDOSTACK averages modeled snow depth on NOAA GFS land cells at 00, 06, 12 and 18 UTC for the ocean map day. The blue edge marks a daily mean of 1 cm. White shading increases with depth up to 50 cm. Inspect land for the full depth in centimetres. This estimates snow on the ground, not daily snowfall or the fraction of land covered. Coastline differences can leave some cells without a reading.</p>
         <p><strong>Sea ice.</strong> BUDOSTACK averages NOAA GFS ice fractions at 00, 06, 12 and 18 UTC. White shading increases with concentration. The outline marks the <a href="https://nsidc.org/learn/cryosphere-glossary/ice-extent">15% threshold</a>. The 0.25° model grid can miss coastal ice and narrow bays. Use official ice charts for navigation.</p>
         <p><strong>Surface currents.</strong> Trails show the average flow from 24 hourly estimates from NOAA’s Real-Time Ocean Forecast System (RTOFS) for the displayed UTC period. The speed readout averages hourly speeds. Reversing currents can produce little net movement even when speeds are high.</p>
         <p><strong>Global mean.</strong> Only ocean cells with valid temperatures contribute to the calculation. Land and areas without data are unshaded. Each cell contributes in proportion to its surface area, regardless of zoom.</p>

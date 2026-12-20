@@ -459,14 +459,20 @@ async function decodeSurface(blob, layer, day) {
   if (end < 0 || end > 512) throw Error('Invalid header');
   const h = JSON.parse(new TextDecoder().decode(bytes.subarray(0, end)));
   const solar = layer === 'solar';
+  const snow = layer === 'snow';
   const size = 1440 * 721;
   if (h.version !== (solar ? 2 : 1) || h.day !== day || h.layer !== layer ||
       JSON.stringify(h.cycles) !== '[0,6,12,18]' ||
-      bytes.length !== end + 1 + size * (solar ? 2 : 1) ||
+      bytes.length !== end + 1 + size * (solar || snow ? 2 : 1) ||
       !(Date.parse(h.retrieved) >= Date.parse(day) + 86400000)) throw Error('Wrong grid or UTC period');
   const view = new DataView(bytes.buffer, end + 1);
-  const values = solar ? new Float32Array(size) : bytes.subarray(end + 1);
+  const values = solar ? new Float32Array(size) : snow ? new Uint16Array(size) : bytes.subarray(end + 1);
   for (let i = 0; i < size; i++) {
+    if (snow) {
+      values[i] = view.getUint16(2 * i, true);
+      if (values[i] > 60000 && values[i] !== 65535) throw Error('Invalid snow depth');
+      continue;
+    }
     if (solar) values[i] = view.getUint16(2 * i, true) / 10;
     if (solar ? values[i] > 800 : values[i] > 100 && values[i] !== 255) throw Error('Invalid surface value');
   }
@@ -754,16 +760,20 @@ if (typeof document !== "undefined") {
   }
 
   // Optional surface rasters never participate in the base map load promise.
-  const surfaces = ['solar', 'ice'].map(name => ({
-    name, button: document.querySelector('#' + name + '-toggle'),
+  const surfaces = ['solar', 'ice', 'snow'].map(name => ({
+    name, button: name === 'snow' ? null : document.querySelector('#' + name + '-toggle'),
     tip: document.querySelector('#tip-' + name), enabled: false, attempts: 0,
   }));
+  const [solarLayer, iceLayer, snowLayer] = surfaces;
   const solarColors = ['#191b42', '#554395', '#ad447b', '#ef7045', '#ffbc47', '#fff7b2'];
   const solarKey = document.querySelector('#solar-key');
   solarKey.querySelector('.scale').style.backgroundImage = 'linear-gradient(90deg,' + solarColors.join(',') + ')';
 
   function surfaceRaster(name, values) {
     const solar = name === 'solar';
+    const snow = name === 'snow';
+    const threshold = snow ? 10 : 15;
+    const noData = snow ? 65535 : 255;
     const image = document.createElement('canvas');
     image.width = worldWidth + 1;
     image.height = Math.ceil(worldHeight);
@@ -785,9 +795,9 @@ if (typeof document !== "undefined") {
           pixels.data[i + 1] = color[1];
           pixels.data[i + 2] = color[2];
           pixels.data[i + 3] = 255;
-        } else if (n >= 15 && n <= 100) {
+        } else if (n >= threshold && n !== noData) {
           pixels.data.fill(255, i, i + 3);
-          pixels.data[i + 3] = 50 + 1.4 * n;
+          pixels.data[i + 3] = snow ? 55 + 0.3 * Math.min(n, 500) : 50 + 1.4 * n;
         }
       }
     }
@@ -799,18 +809,18 @@ if (typeof document !== "undefined") {
       const south = projectLatitude(Math.max(-90, 90 - (y + 0.5) / 4));
       for (let x = 0; x <= worldWidth; x++) {
         const i = y * worldWidth + x % worldWidth;
-        if (values[i] < 15 || values[i] === 255) continue;
+        if (values[i] < threshold || values[i] === noData) continue;
         const left = x - 0.5, right = x + 0.5;
-        if (values[x === 0 || x === worldWidth ? i + worldWidth - 1 : i - 1] < 15) {
+        if (values[x === 0 || x === worldWidth ? i + worldWidth - 1 : i - 1] < threshold) {
           edge.moveTo(left, north); edge.lineTo(left, south);
         }
-        if (values[x === worldWidth - 1 ? i - worldWidth + 1 : i + 1] < 15) {
+        if (values[x === worldWidth - 1 ? i - worldWidth + 1 : i + 1] < threshold) {
           edge.moveTo(right, north); edge.lineTo(right, south);
         }
-        if (values[i - worldWidth] < 15) {
+        if (values[i - worldWidth] < threshold) {
           edge.moveTo(left, north); edge.lineTo(right, north);
         }
-        if (values[i + worldWidth] < 15) {
+        if (values[i + worldWidth] < threshold) {
           edge.moveTo(left, south); edge.lineTo(right, south);
         }
       }
@@ -818,17 +828,20 @@ if (typeof document !== "undefined") {
     return { image, edge, values };
   }
 
-  const activeSurface = s => s.enabled && (s.name !== 'ice' || isOcean()) && snapshot &&
+  const activeSurface = s => s.enabled && (s === solarLayer || isOcean()) && snapshot &&
     s.day === snapshot.valid.slice(0, 10);
   function showSurfaces() {
     const labels = [];
     for (const s of surfaces) {
-      s.button.hidden = s.name === 'ice' && !isOcean();
-      s.button.setAttribute('aria-pressed', String(s.enabled));
-      s.button.querySelector('strong').textContent = s.enabled ? 'ON' : 'OFF';
+      if (s.button) {
+        s.button.hidden = s === iceLayer && !isOcean();
+        s.button.setAttribute('aria-pressed', String(s.enabled));
+        s.button.querySelector('strong').textContent = s.enabled ? 'ON' : 'OFF';
+      }
       if (!activeSurface(s)) continue;
       if (!s.grid) labels.push(s.name + (s.failed ? ' unavailable · retrying' : ' loading…'));
-      else if (s.name === 'ice') labels.push('White shading · sea ice ≥15% · brighter means more ice');
+      else if (s === iceLayer) labels.push('White edge · sea ice ≥15%');
+      else if (s === snowLayer) labels.push('Blue edge · land snow ≥1 cm');
     }
     const solar = Boolean(activeSurface(surfaces[0]) && surfaces[0].grid);
     solarKey.hidden = !solar;
@@ -882,8 +895,10 @@ if (typeof document !== "undefined") {
     showSurfaces();
   }
   for (const s of surfaces) {
+    if (!s.button) continue;
     s.button.onclick = () => {
       s.enabled = !s.enabled;
+      if (s === iceLayer) snowLayer.enabled = s.enabled;
       tooltip.hidden = true;
       syncSurfaces();
     };
@@ -891,7 +906,7 @@ if (typeof document !== "undefined") {
 
   function paintSurfaces(first, right, factor) {
     for (const s of surfaces) {
-      if (!activeSurface(s) || !s.grid) continue;
+      if (s === snowLayer || !activeSurface(s) || !s.grid) continue;
       const { image, edge } = s.grid;
       for (let x = first; x < right; x += worldWidth) {
         ctx.save();
@@ -984,6 +999,19 @@ if (typeof document !== "undefined") {
     if (fillLand && boundaries) {
       ctx.fillStyle = '#263f48';
       ctx.fill(boundaries, 'evenodd');
+      if (activeSurface(snowLayer) && snowLayer.grid) {
+        const { image, edge } = snowLayer.grid;
+        ctx.save();
+        ctx.clip(boundaries, 'evenodd');
+        ctx.drawImage(image, -0.5, 0, image.width, worldHeight);
+        ctx.strokeStyle = '#123449';
+        ctx.lineWidth = 2.7 / factor;
+        ctx.stroke(edge);
+        ctx.strokeStyle = '#8edfff';
+        ctx.lineWidth = 1.35 / factor;
+        ctx.stroke(edge);
+        ctx.restore();
+      }
     }
 
     ctx.beginPath();
@@ -1120,13 +1148,16 @@ if (typeof document !== "undefined") {
 
     const sample = gridRow(location.world.y) * worldWidth + mod(Math.round(location.world.x), worldWidth);
     for (const s of surfaces) {
-      s.tip.hidden = !activeSurface(s) || !s.grid || land;
+      const snow = s === snowLayer;
+      s.tip.hidden = !activeSurface(s) || !s.grid || (snow ? !land : land);
       if (s.tip.hidden) continue;
       const n = s.grid.values[sample];
       const solar = s.name === 'solar';
-      const value = solar ? n.toFixed(1) + ' W/m²' : n === 255 ? '—' : n + '%';
+      const value = snow ? (n === 65535 ? '—' : (n / 10).toFixed(1) + ' cm') :
+        solar ? n.toFixed(1) + ' W/m²' : n === 255 ? '—' : n + '%';
       s.tip.querySelector('dd').textContent = value;
-      output.value += (solar ? ' · Solar ' : ' · Ice ') + value;
+      if (snow) output.value = coord + ' · Snow depth ' + value;
+      else output.value += (solar ? ' · Solar ' : ' · Ice ') + value;
     }
     const wind = !land ? windAt(location.world.x, location.world.y, {}, true) : undefined;
     tipWind.hidden = !wind;

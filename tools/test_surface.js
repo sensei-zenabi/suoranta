@@ -34,3 +34,14 @@ test('solar retains tenths near zero and rejects old whole-watt grids', async ()
   }
   await assert.rejects(decodeSurface(grid('solar', { version: 1 }), 'solar', day));
 });
+
+test('land snow retains millimetres, including deep snow, and distinguishes missing from zero', async () => {
+  for (const n of [0, 9, 10, 327, 1024, 65535]) {
+    const values = await decodeSurface(grid('snow', {}, undefined, n), 'snow', day);
+    assert.equal(values[0], n);
+  }
+  await assert.rejects(decodeSurface(grid('snow', {}, undefined, 65534), 'snow', day));
+  await assert.rejects(decodeSurface(grid('snow', { cycles: [0, 6, 12] }), 'snow', day));
+  await assert.rejects(decodeSurface(grid('ice'), 'snow', day));
+  await assert.rejects(decodeSurface(grid('snow'), 'snow', '2026-12-20'));
+});

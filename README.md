@@ -33,3 +33,5 @@ These optional rasters are BUDOSTACK derivatives of [NOAA GFS](https://registry.
 The surface workflow checks the published map days twice hourly. Each solar grid needs four validated 0–6 h forecast means. Ice uses four analysis times and a 15% extent threshold. Daily files on the surface-data branch contain a gzip-compressed JSON header, newline and north-to-south 1440 × 721 grid from −180°. Solar v2 (.v2.bin) stores unsigned 16-bit little-endian tenths of W/m², rounded after averaging. Ice is integer percent with 255 for missing cells. Only complete files matching the selected map day are displayed.
 
 If a grid is missing, the browser retries and the temperature map stays available. A manual run of Daily solar and ice overlays retries missing days. Run node --test tools/test_surface.js for decoder checks.
+
+Ocean Snow & Ice independently loads sea ice and GFS land snow. Snow uses the mean SNOD at 00, 06, 12 and 18 UTC where LAND is at least 0.5 in all four analyses. Files use little-endian uint16 millimetres with 65535 for missing data. Shading starts at 10 mm and saturates at 500 mm. Inspection displays centimetres to one decimal.
