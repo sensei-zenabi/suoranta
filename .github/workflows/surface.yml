@@ -41,7 +41,7 @@ jobs:
           python -u tools/surface.py cache || status=$?
           cd cache
           git add -u
-          for file in solar-*.bin ice-*.bin; do
+          for file in solar-*.bin ice-*.bin snow-*.bin; do
             if test -f "$file"; then git add "$file"; fi
           done
           if ! git diff --cached --quiet; then

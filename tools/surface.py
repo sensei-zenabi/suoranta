@@ -13,12 +13,20 @@ HOSTS = ('https://noaa-gfs-bdp-pds.s3.amazonaws.com',
          'https://noaa-gfs-bdp-pds.s3.us-east-1.amazonaws.com')
 
 
+FIELDS = {
+  'solar': (':DSWRF:surface:0-6 hour ave fcst:', [(0, 4, 192), (0, 4, 7)]),
+  'ice': (':ICEC:surface:anl:', [(10, 2, 0)]),
+  'snow': (':SNOD:surface:anl:', [(0, 1, 11)]),
+  'land': (':LAND:surface:anl:', [(2, 0, 0)]),
+}
+
+
 def read_field(host, run, layer):
   solar = layer == 'solar'
   lead = 6 if solar else 0
   url = f'{host}/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{lead:03}'
   lines = w.fetch(url + '.idx').decode().splitlines()
-  token = ':DSWRF:surface:0-6 hour ave fcst:' if solar else ':ICEC:surface:anl:'
+  token, parameters = FIELDS[layer]
   i, = [j for j, line in enumerate(lines) if token in line]
   lo, hi = [int(line.split(':')[1]) for line in lines[i:i+2]]
   if not 16 < hi - lo < 10000000:
@@ -31,8 +39,7 @@ def read_field(host, run, layer):
         w.grib_time(m, 'validityDate', 'validityTime') != run + timedelta(hours=lead) or
         get('typeOfLevel') != 'surface' or get('stepType') != ('avg' if solar else 'instant') or
         get('startStep') != 0 or get('endStep') != lead or
-        (get('discipline'), get('parameterCategory'), get('parameterNumber')) not in
-        ([(0, 4, 192), (0, 4, 7)] if solar else [(10, 2, 0)])):
+        (get('discipline'), get('parameterCategory'), get('parameterNumber')) not in parameters):
       raise ValueError('Wrong GFS parameter or interval')
     lat, lon = w.coordinates(m)
     if not (np.allclose(lat, w.LAT) and np.allclose(lon, np.arange(1440) / 4)):
@@ -43,9 +50,26 @@ def read_field(host, run, layer):
     if solar:
       if not np.all(np.isfinite(values)) or values.min() < -0.5 or values.max() > 1500:
         raise ValueError('Invalid solar flux')
+    elif layer == 'snow':
+      if get('units') != 'm':
+        raise ValueError('Expected snow depth in metres')
+    elif layer == 'land':
+      if not np.all(np.isfinite(values) & (values >= 0) & (values <= 1)) or not 0.15 < values.mean() < 0.6:
+        raise ValueError('Invalid land grid')
     elif np.isfinite(values).mean() < 0.45 or np.nanmin(values) < -0.001 or np.nanmax(values) > 1.001:
       raise ValueError('Invalid sea ice fraction')
     return np.roll(values, 720, axis=1)
+
+
+def sample(host, run, layer):
+  field = read_field(host, run, layer)
+  if layer == 'snow':
+    land = read_field(host, run, 'land') >= 0.5
+    depth = field[land]
+    if not np.all(np.isfinite(depth) & (depth >= 0) & (depth <= 60)):
+      raise ValueError('Invalid land snow depth')
+    return np.where(land, field, np.nan)
+  return field
 
 
 def daily(layer, day):
@@ -53,17 +77,22 @@ def daily(layer, day):
   for hour in (0, 6, 12, 18):
     run = datetime.combine(day, datetime.min.time(), UTC).replace(hour=hour)
     try:
-      field = read_field(HOSTS[0], run, layer)
+      field = sample(HOSTS[0], run, layer)
     except Exception as exc:
       print('Retrying', run, repr(exc))
       time.sleep(3)
-      field = read_field(HOSTS[1], run, layer)
+      field = sample(HOSTS[1], run, layer)
     fields.append(field)
   mean = np.mean(fields, axis=0)
   if layer == 'solar':
     if not (150 < mean.max() < 800 and 30 < mean.mean() < 400):
       raise ValueError('Implausible solar day')
     return np.rint(mean.clip(0) * 10).astype('<u2')
+  if layer == 'snow':
+    if np.isfinite(mean).mean() < 0.15 or np.count_nonzero(mean >= 0.01) < 100:
+      raise ValueError('Missing land or snow')
+    # One millimetre per unit, preserving missing cells separately from dry land.
+    return np.where(np.isfinite(mean), np.rint(mean * 1000), 65535).astype('<u2')
   if not all(np.count_nonzero(part >= 0.15) > 100 for part in (mean[:160], mean[-160:])):
     raise ValueError('Missing polar ice')
   # Round down so values below 15 percent never cross the displayed threshold.
@@ -73,9 +102,9 @@ def daily(layer, day):
 def main(folder):
   meta = json.loads(w.fetch('https://www.budostack.com/data/day.json?t=' + str(time.time_ns())))
   air, sea = [date.fromisoformat(meta['layers'][key]) for key in ('latest', 'ocean')]
-  wanted = {('solar', air), ('solar', sea), ('ice', sea)}
+  wanted = {('solar', air), ('solar', sea), ('ice', sea), ('snow', sea)}
   failed = False
-  for layer, day in sorted(wanted):
+  for layer, day in sorted(wanted, key=lambda pair: (pair[0] == 'snow', pair)):
     suffix = '.v2.bin' if layer == 'solar' else '.bin'
     target = folder / f'{layer}-{day}{suffix}'
     if target.exists():
@@ -87,7 +116,7 @@ def main(folder):
       header = dict(version=2 if layer == 'solar' else 1, layer=layer, day=str(day), cycles=[0, 6, 12, 18],
                     retrieved=datetime.now(UTC).isoformat(timespec='seconds'))
       blob = gzip.compress(json.dumps(header).encode() + b'\n' + grid.tobytes(), mtime=0)
-      physical = grid / 10 if layer == 'solar' else grid[grid != 255]
+      physical = grid / 10 if layer == 'solar' else grid[grid != (65535 if layer == 'snow' else 255)]
       print(target, len(blob), physical.min(), physical.max(), physical.mean())
       tmp = target.with_suffix('.tmp')
       tmp.write_bytes(blob)
@@ -100,7 +129,7 @@ def main(folder):
   if failed:
     sys.exit(1)
   for path in folder.glob('*.bin'):
-    if path.name.startswith(('solar-', 'ice-')) and path.stem.split('-', 1)[1] < str(min(air, sea) - timedelta(days=3)):
+    if path.name.startswith(('solar-', 'ice-', 'snow-')) and path.stem.split('-', 1)[1] < str(min(air, sea) - timedelta(days=3)):
       path.unlink()
 
 
