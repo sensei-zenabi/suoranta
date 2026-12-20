@@ -63,7 +63,7 @@ def daily(layer, day):
   if layer == 'solar':
     if not (150 < mean.max() < 800 and 30 < mean.mean() < 400):
       raise ValueError('Implausible solar day')
-    return np.rint(mean.clip(0)).astype('<u2')
+    return np.rint(mean.clip(0) * 10).astype('<u2')
   if not all(np.count_nonzero(part >= 0.15) > 100 for part in (mean[:160], mean[-160:])):
     raise ValueError('Missing polar ice')
   # Round down so values below 15 percent never cross the displayed threshold.
@@ -76,17 +76,19 @@ def main(folder):
   wanted = {('solar', air), ('solar', sea), ('ice', sea)}
   failed = False
   for layer, day in sorted(wanted):
-    target = folder / f'{layer}-{day}.bin'
+    suffix = '.v2.bin' if layer == 'solar' else '.bin'
+    target = folder / f'{layer}-{day}{suffix}'
     if target.exists():
       continue
     try:
       if day >= datetime.now(UTC).date():
         raise ValueError('Incomplete UTC day')
       grid = daily(layer, day)
-      header = dict(version=1, layer=layer, day=str(day), cycles=[0, 6, 12, 18],
+      header = dict(version=2 if layer == 'solar' else 1, layer=layer, day=str(day), cycles=[0, 6, 12, 18],
                     retrieved=datetime.now(UTC).isoformat(timespec='seconds'))
       blob = gzip.compress(json.dumps(header).encode() + b'\n' + grid.tobytes(), mtime=0)
-      print(target, len(blob), grid.min(), grid.max(), grid.mean() if layer == 'solar' else grid[grid != 255].mean())
+      physical = grid / 10 if layer == 'solar' else grid[grid != 255]
+      print(target, len(blob), physical.min(), physical.max(), physical.mean())
       tmp = target.with_suffix('.tmp')
       tmp.write_bytes(blob)
       tmp.replace(target)

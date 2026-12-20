@@ -460,14 +460,14 @@ async function decodeSurface(blob, layer, day) {
   const h = JSON.parse(new TextDecoder().decode(bytes.subarray(0, end)));
   const solar = layer === 'solar';
   const size = 1440 * 721;
-  if (h.version !== 1 || h.day !== day || h.layer !== layer ||
+  if (h.version !== (solar ? 2 : 1) || h.day !== day || h.layer !== layer ||
       JSON.stringify(h.cycles) !== '[0,6,12,18]' ||
       bytes.length !== end + 1 + size * (solar ? 2 : 1) ||
       !(Date.parse(h.retrieved) >= Date.parse(day) + 86400000)) throw Error('Wrong grid or UTC period');
   const view = new DataView(bytes.buffer, end + 1);
-  const values = solar ? new Uint16Array(size) : bytes.subarray(end + 1);
+  const values = solar ? new Float32Array(size) : bytes.subarray(end + 1);
   for (let i = 0; i < size; i++) {
-    if (solar) values[i] = view.getUint16(2 * i, true);
+    if (solar) values[i] = view.getUint16(2 * i, true) / 10;
     if (solar ? values[i] > 800 : values[i] > 100 && values[i] !== 255) throw Error('Invalid surface value');
   }
   return values;
@@ -778,7 +778,7 @@ if (typeof document !== "undefined") {
         const n = values[row + x % worldWidth];
         const i = (y * image.width + x) * 4;
         if (solar) {
-          const color = palette[Math.min(n, 500)];
+          const color = palette[Math.min(Math.round(n), 500)];
           pixels.data[i] = color[0];
           pixels.data[i + 1] = color[1];
           pixels.data[i + 2] = color[2];
@@ -845,7 +845,7 @@ if (typeof document !== "undefined") {
     const timeout = setTimeout(() => controller.abort(), 30000);
     try {
       const url = 'https://raw.githubusercontent.com/sensei-zenabi/suoranta/surface-data/' +
-        s.name + '-' + day + '.bin';
+        s.name + '-' + day + (s.name === 'solar' ? '.v2.bin' : '.bin');
       const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw Error('HTTP ' + response.status);
       const values = await decodeSurface(await response.blob(), s.name, day);
@@ -1076,7 +1076,7 @@ if (typeof document !== "undefined") {
       if (s.tip.hidden) continue;
       const n = s.grid.values[sample];
       const solar = s.name === 'solar';
-      const value = solar ? n + ' W/m²' : n === 255 ? '—' : n + '%';
+      const value = solar ? n.toFixed(1) + ' W/m²' : n === 255 ? '—' : n + '%';
       s.tip.querySelector('dd').textContent = value;
       output.value += (solar ? ' · Solar ' : ' · Ice ') + value;
     }
