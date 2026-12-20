@@ -1027,24 +1027,23 @@ if (typeof document !== "undefined") {
     ctx.lineWidth = 0.7 / factor;
     ctx.strokeStyle = coast ? 'rgba(255,255,255,0.15)' : snapshot ? '#17273438' : '#66828c50';
     ctx.stroke();
-    if (coast) {
+    if (boundaries) {
+      // A contrasting casing keeps the border readable over both ends of each palette.
+      // Widths are CSS pixels, independent of map zoom and display density.
+      const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#f0f8ff66';
+      const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#142637d6';
       ctx.save();
       ctx.lineJoin = ctx.lineCap = 'round';
-      for (const [color, borderWidth, coastWidth] of [
-        ['rgba(8,13,24,0.65)', 2, 2.4],
-        ['rgba(228,234,240,0.8)', 0.8, 1.1],
-      ]) {
+      for (const [color, width] of [[halo, 2.45], [line, 1.15]]) {
         ctx.strokeStyle = color;
-        ctx.lineWidth = borderWidth / factor;
+        ctx.lineWidth = width / factor;
         ctx.stroke(boundaries);
-        ctx.lineWidth = coastWidth / factor;
-        ctx.stroke(coast);
+        if (coast) {
+          ctx.lineWidth = (width + 0.25) / factor;
+          ctx.stroke(coast);
+        }
       }
       ctx.restore();
-    } else if (boundaries) {
-      ctx.lineWidth = 0.85 / factor;
-      ctx.strokeStyle = snapshot ? '#242f3ca0' : '#708f98';
-      ctx.stroke(boundaries);
     }
     if (location?.pinned) {
       ctx.beginPath();
