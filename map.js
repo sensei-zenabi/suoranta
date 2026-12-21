@@ -836,13 +836,12 @@ if (typeof document !== "undefined") {
     return { image, edge, values };
   }
 
-  const activeSurface = s => s.enabled && (s === solarLayer || isOcean()) && snapshot &&
+  const activeSurface = s => s.enabled && snapshot &&
     s.day === snapshot.valid.slice(0, 10);
   function showSurfaces() {
     const labels = [];
     for (const s of surfaces) {
       if (s.button) {
-        s.button.hidden = s === iceLayer && !isOcean();
         s.button.setAttribute('aria-pressed', String(s.enabled));
         s.button.querySelector('strong').textContent = s.enabled ? 'ON' : 'OFF';
       }
@@ -912,6 +911,7 @@ if (typeof document !== "undefined") {
     };
   }
 
+  let atmosphereSea;
   function paintSurfaces(first, right, factor) {
     for (const s of surfaces) {
       if (s === normalLayer || s === snowLayer || !activeSurface(s) || !s.grid) continue;
@@ -919,6 +919,13 @@ if (typeof document !== "undefined") {
       for (let x = first; x < right; x += worldWidth) {
         ctx.save();
         ctx.translate(x, 0);
+        if (s === iceLayer && !isOcean() && atmosphereBoundaries) {
+          if (!atmosphereSea) {
+            atmosphereSea = new Path2D(atmosphereBoundaries);
+            atmosphereSea.rect(0, 0, worldWidth, worldHeight);
+          }
+          ctx.clip(atmosphereSea, 'evenodd');
+        }
         ctx.drawImage(image, -0.5, 0, image.width, worldHeight);
         if (edge) {
           ctx.lineWidth = 2.8 / factor;
@@ -1052,19 +1059,19 @@ if (typeof document !== "undefined") {
     if (fillLand && boundaries) {
       ctx.fillStyle = '#263f48';
       ctx.fill(boundaries, 'evenodd');
-      if (activeSurface(snowLayer) && snowLayer.grid) {
-        const { image, edge } = snowLayer.grid;
-        ctx.save();
-        ctx.clip(boundaries, 'evenodd');
-        ctx.drawImage(image, -0.5, 0, image.width, worldHeight);
-        ctx.strokeStyle = '#123449';
-        ctx.lineWidth = 2.7 / factor;
-        ctx.stroke(edge);
-        ctx.strokeStyle = '#8edfff';
-        ctx.lineWidth = 1.35 / factor;
-        ctx.stroke(edge);
-        ctx.restore();
-      }
+    }
+    if (boundaries && activeSurface(snowLayer) && snowLayer.grid) {
+      const { image, edge } = snowLayer.grid;
+      ctx.save();
+      ctx.clip(boundaries, 'evenodd');
+      ctx.drawImage(image, -0.5, 0, image.width, worldHeight);
+      ctx.strokeStyle = '#123449';
+      ctx.lineWidth = 2.7 / factor;
+      ctx.stroke(edge);
+      ctx.strokeStyle = '#8edfff';
+      ctx.lineWidth = 1.35 / factor;
+      ctx.stroke(edge);
+      ctx.restore();
     }
 
     ctx.beginPath();
@@ -1184,6 +1191,15 @@ if (typeof document !== "undefined") {
     return land;
   }
 
+  function atmosphereLandAt({ x, y }) {
+    if (!atmosphereBoundaries) return false;
+    landCtx.save();
+    landCtx.resetTransform();
+    const inside = landCtx.isPointInPath(atmosphereBoundaries, mod(x, worldWidth), y, 'evenodd');
+    landCtx.restore();
+    return inside;
+  }
+
   function updateInspection() {
     if (!location) return;
     const land = oceanLandAt(location.world);
@@ -1210,11 +1226,12 @@ if (typeof document !== "undefined") {
       isOcean() && temperatureText === '—' ? `${coord} · No SST data` :
       `${coord} · ${tempLabel} ${temperatureText} · Anomaly ${anomalyText}`;
 
+    const surfaceLand = isOcean() ? land : activeSurface(iceLayer) && atmosphereLandAt(location.world);
     const sample = gridRow(location.world.y) * worldWidth + mod(Math.round(location.world.x), worldWidth);
     for (const s of surfaces) {
       if (s === normalLayer) continue;
       const snow = s === snowLayer;
-      s.tip.hidden = !activeSurface(s) || !s.grid || (snow ? !land : land);
+      s.tip.hidden = !activeSurface(s) || !s.grid || (snow ? !surfaceLand : s === iceLayer ? surfaceLand : land);
       if (snow) normalLayer.tip.hidden = s.tip.hidden;
       if (s.tip.hidden) continue;
       const n = s.grid.values[sample];
