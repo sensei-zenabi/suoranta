@@ -1014,6 +1014,56 @@ if (typeof document !== "undefined") {
     ctx.restore();
   }
 
+  // Keep the expensive land, snow mask and border strokes separate from
+  // moving trails, pins and events. Only gestures use raster levels of detail.
+  let preview;
+  let settleTimer;
+  function moveCamera() {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      settleTimer = undefined;
+      scheduleDraw();
+    }, 100);
+    scheduleDraw();
+  }
+
+  function buildPreview(entry) {
+    if (entry !== preview || entry.levels.length || document.hidden) return;
+    const { boundaries, outlines, fillLand, solar } = entry;
+    // Bound the pyramid to about 26 MiB for one mode, independent of DPR.
+    for (const size of [3072, 1536, 768]) {
+      const image = document.createElement('canvas');
+      image.width = size;
+      image.height = Math.round(size * worldHeight / worldWidth);
+      const target = image.getContext('2d');
+      if (!target) return;
+      if (entry.levels.length) {
+        target.drawImage(entry.levels.at(-1), 0, 0, size, image.height);
+      } else {
+        const factor = size / worldWidth;
+        target.scale(factor, image.height / worldHeight);
+        drawOverlays(target, factor, boundaries, fillLand, solar, outlines, true);
+      }
+      entry.levels.push(image);
+    }
+  }
+
+  function interactionLayer(boundaries, outlines, fillLand, solar, factor) {
+    const snow = activeSurface(snowLayer) && snowLayer.grid;
+    if (!preview || preview.boundaries !== boundaries || preview.fillLand !== fillLand ||
+        preview.solar !== solar || preview.snow !== snow || preview.fit !== fitZoom()) {
+      preview = { boundaries, outlines, fillLand, solar, snow, fit: fitZoom(), levels: [] };
+      const entry = preview;
+      if (window.requestIdleCallback) requestIdleCallback(() => buildPreview(entry));
+      else setTimeout(() => buildPreview(entry), 150);
+    }
+    if (!settleTimer) return;
+    if (!preview.levels.length) buildPreview(preview);
+    const [large, medium, small] = preview.levels;
+    const pixels = worldWidth * factor * pixelRatio;
+    return pixels <= 768 ? small : pixels <= 1536 ? medium : large;
+  }
+
   function draw() {
     redrawPending = false;
     const { left, top, factor } = mapCamera();
@@ -1040,14 +1090,20 @@ if (typeof document !== "undefined") {
     const overlay = foreground ? landCtx : ctx;
     const boundaries = ocean ? oceanBoundaries ?? atmosphereBoundaries : atmosphereBoundaries;
     const outlines = boundaries && mapOutlines(boundaries);
+    const image = interactionLayer(boundaries, outlines, ocean || !snapshot, solar, factor);
     if (foreground) prepareLayer(overlay, left, top, right, factor);
     for (let x = first; x < right; x += worldWidth) {
       overlay.save();
       overlay.translate(x, 0);
-      const visible = ocean && oceanPolygons && right - left < worldWidth / 2
-        ? visibleOceanBoundaries(left - x, top, right - x, top + height() / factor)
-        : { path: boundaries, outlines };
-      drawOverlays(overlay, factor, visible.path, ocean || !snapshot, solar, visible.outlines);
+      if (image) {
+        overlay.drawImage(image, 0, 0, worldWidth, worldHeight);
+      } else {
+        const visible = ocean && oceanPolygons && right - left < worldWidth / 2
+          ? visibleOceanBoundaries(left - x, top, right - x, top + height() / factor)
+          : { path: boundaries, outlines };
+        drawOverlays(overlay, factor, visible.path, ocean || !snapshot, solar, visible.outlines);
+      }
+      drawPin(overlay, factor);
       overlay.restore();
     }
     if (!ocean) naturalEvents?.draw(overlay, left, right, top, factor);
@@ -1055,7 +1111,7 @@ if (typeof document !== "undefined") {
     ctx.restore();
   }
 
-  function drawOverlays(ctx, factor, boundaries, fillLand, coast, outlines) {
+  function drawOverlays(ctx, factor, boundaries, fillLand, coast, outlines, previewPass = false) {
     if (fillLand && boundaries) {
       ctx.fillStyle = '#263f48';
       ctx.fill(boundaries, 'evenodd');
@@ -1097,7 +1153,7 @@ if (typeof document !== "undefined") {
       const temperature = !coast && !fillLand;
       const halo = coast ? '#080d18ad' : fillLand ? '#0b1922b3' : '#ffffff55';
       const line = coast ? '#e4eaf0da' : fillLand ? '#c1d5dfad' : '#000000';
-      paintBorders(ctx, target => {
+      const stroke = target => {
         target.save();
         target.lineJoin = target.lineCap = 'round';
         for (const [color, width] of [[halo, temperature ? 2.8 : 2.45], [line, temperature ? 1.3 : 1.15]]) {
@@ -1108,8 +1164,13 @@ if (typeof document !== "undefined") {
           target.stroke(outlines.coast);
         }
         target.restore();
-      });
+      };
+      if (previewPass) stroke(ctx);
+      else paintBorders(ctx, stroke);
     }
+  }
+
+  function drawPin(ctx, factor) {
     if (location?.pinned) {
       ctx.beginPath();
       const { x, y } = inspectionCell();
@@ -1135,7 +1196,7 @@ if (typeof document !== "undefined") {
     center.y = anchor.y - (point.y - height() / 2) / zoom();
     constrain();
     tooltip.hidden = true;
-    scheduleDraw();
+    moveCamera();
   }
 
   function reset() {
@@ -1293,7 +1354,7 @@ if (typeof document !== "undefined") {
       center.x -= dx / zoom();
       center.y -= dy / zoom();
       constrain();
-      scheduleDraw();
+      moveCamera();
     }
   });
 
@@ -1350,7 +1411,8 @@ if (typeof document !== "undefined") {
     event.preventDefault();
     if (event.key !== 'Enter') tooltip.hidden = true;
     constrain();
-    scheduleDraw();
+    if (event.key.startsWith('Arrow')) moveCamera();
+    else scheduleDraw();
   });
 
   document.querySelector('#zoom-in').onclick = () => changeZoom(1.5);
