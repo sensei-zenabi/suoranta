@@ -1189,7 +1189,9 @@ if (typeof document !== "undefined") {
     const samePeriod = air && snapshot && air.valid === snapshot.valid && air.end === snapshot.end;
     const source = land ? (samePeriod ? air : undefined) : snapshot;
     const temperature = source?.temperatures?.[index];
-    document.querySelector('#tip-temperature-label').textContent = land ? modes.atmosphere.temperature : mode.temperature;
+    const tipMode = land ? modes.atmosphere : mode;
+    document.querySelector('#tip-temperature-label').textContent = tipMode.temperature;
+    document.querySelector('#tip-anomaly-label').textContent = tipMode.legend;
     const anomaly = source?.values[index];
     const temperatureText = temperature === undefined || (isOcean() && temperature === missing) ? '—' : `${(temperature / 100).toFixed(2)} °C`;
     const anomalyText = anomaly === undefined || (isOcean() && anomaly === missing) ? '—' : `${anomaly > 0 ? '+' : ''}${(anomaly / 100).toFixed(2)} °C`;
