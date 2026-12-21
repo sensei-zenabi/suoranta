@@ -11,7 +11,7 @@
   <script defer src="assets/world.js"></script>
   <script defer src="data/latest.js"></script>
   <script defer src="flow.js"></script>
-  <script defer src="map.js?v=sstlabel1"></script>
+  <script defer src="map.js?v=snowanomaly1"></script>
 </head>
 <body>
   <header class="masthead">
@@ -79,6 +79,7 @@
               <dt id="tip-anomaly-label">Temperature anomaly</dt><dd id="tip-anomaly"></dd>
               <div id="tip-solar" hidden><dt>Mean solar flux</dt><dd></dd></div>
               <div id="tip-snow" hidden><dt>Snow depth</dt><dd></dd></div>
+              <div id="tip-snow-normal" hidden><dt>Snow anomaly</dt><dd></dd></div>
               <div id="tip-ice" hidden><dt>Sea ice cover</dt><dd></dd></div>
               <div id="tip-wind" hidden>
                 <dt id="tip-speed-label">Mean wind speed</dt><dd id="tip-wind-speed"></dd>
@@ -160,6 +161,8 @@
         <p><strong>Provisional model estimate.</strong> When OISST is unavailable, BUDOSTACK averages 24 hourly NOAA RTOFS surface temperatures against the same OISST reference. Model bias can affect the anomaly. OISST replaces the estimate when available for the latest target day. Each map retains its own UTC period.</p>
         <p><strong>Daily reference.</strong> NOAA’s Physical Sciences Laboratory provides daily averages on a 0.25° grid. The 29 February reference is the mean of 28 February and 1 March. NOAA may revise preliminary temperatures.</p>
         <p><strong>Land snow.</strong> BUDOSTACK averages modeled snow depth on NOAA GFS land cells at 00, 06, 12 and 18 UTC for the ocean map day. The blue edge marks a daily mean of 1 cm. White shading increases with depth up to 50 cm. Inspect land for the full depth in centimetres. This estimates snow on the ground, not daily snowfall or the fraction of land covered. Coastline differences can leave some cells without a reading.</p>
+        <p><strong>Snow anomaly.</strong> Positive values mean deeper snow than the 1991–2020 mean for that calendar day. We convert ERA5 snow water equivalent and density to grid-average depth at the same four UTC hours before averaging. February 29 uses eight leap years. Differences between GFS and ERA5 can affect the comparison. A dash means a reading or a complete baseline is unavailable.</p>
+        <p>Contains modified Copernicus Climate Change Service information (2026). Source: Hersbach et al., <a href="https://doi.org/10.24381/cds.adbb2d47">ERA5 hourly data on single levels</a> via <a href="https://github.com/google-research/arco-era5">Google ARCO-ERA5</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Neither the European Commission nor ECMWF is responsible for any use of this information.</p>
         <p><strong>Sea ice.</strong> BUDOSTACK averages NOAA GFS ice fractions at 00, 06, 12 and 18 UTC. White shading increases with concentration. The outline marks the <a href="https://nsidc.org/learn/cryosphere-glossary/ice-extent">15% threshold</a>. The 0.25° model grid can miss coastal ice and narrow bays. Use official ice charts for navigation.</p>
         <p><strong>Surface currents.</strong> Trails show the average flow from 24 hourly estimates from NOAA’s Real-Time Ocean Forecast System (RTOFS) for the displayed UTC period. The speed readout averages hourly speeds. Reversing currents can produce little net movement even when speeds are high.</p>
         <p><strong>Global mean.</strong> Only ocean cells with valid temperatures contribute to the calculation. Land and areas without data are unshaded. Each cell contributes in proportion to its surface area, regardless of zoom.</p>
