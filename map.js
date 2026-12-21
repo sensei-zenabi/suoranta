@@ -1190,14 +1190,14 @@ if (typeof document !== "undefined") {
     const source = land ? (samePeriod ? air : undefined) : snapshot;
     const temperature = source?.temperatures?.[index];
     document.querySelector('#tip-temperature-label').textContent = land ? modes.atmosphere.temperature : mode.temperature;
-    const anomaly = land ? undefined : snapshot?.values[index];
+    const anomaly = source?.values[index];
     const temperatureText = temperature === undefined || (isOcean() && temperature === missing) ? '—' : `${(temperature / 100).toFixed(2)} °C`;
     const anomalyText = anomaly === undefined || (isOcean() && anomaly === missing) ? '—' : `${anomaly > 0 ? '+' : ''}${(anomaly / 100).toFixed(2)} °C`;
     tipTemperature.textContent = temperatureText;
     tipAnomaly.textContent = anomalyText;
     tipLocation.textContent = coord;
     const tempLabel = isOcean() ? 'SST' : 'Temp';
-    output.value = land ? `${coord} · ${modes.atmosphere.temperature} ${temperatureText}` :
+    output.value = land ? `${coord} · ${modes.atmosphere.temperature} ${temperatureText} · Temperature anomaly ${anomalyText}` :
       isOcean() && temperatureText === '—' ? `${coord} · No SST data` :
       `${coord} · ${tempLabel} ${temperatureText} · Anomaly ${anomalyText}`;
 
