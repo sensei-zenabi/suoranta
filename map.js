@@ -685,11 +685,9 @@ if (typeof document !== "undefined") {
     const fy = row - top;
     const first = top * worldWidth;
     const second = bottom * worldWidth;
-    let nearest;
-    if (offset) {
-      nearest = Math.round(row) * worldWidth + Math.round(column) % worldWidth;
-      if (snapshot.east[nearest] === missing || snapshot.north[nearest] === missing) return;
-    }
+    const nearest = Math.round(row) * worldWidth + Math.round(column) % worldWidth;
+    if (snapshot.east[nearest] === missing || snapshot.north[nearest] === missing ||
+        (inspectSpeed && snapshot.speeds[nearest] === missing)) return;
     vector.east = bilinear(snapshot.east, first, second, left, right, fx, fy, nearest) / mode.resolution;
     vector.north = bilinear(snapshot.north, first, second, left, right, fx, fy, nearest) / mode.resolution;
     if (inspectSpeed) {
@@ -1264,6 +1262,23 @@ if (typeof document !== "undefined") {
     return inside;
   }
 
+  // SST centers lie halfway between four GFS nodes. Ignore masked ice nodes.
+  function surfaceAt(values, x, y, ice) {
+    if (Number.isInteger(x)) return values[y * worldWidth + x];
+    const left = Math.floor(x);
+    const right = (left + 1) % worldWidth;
+    const top = Math.floor(y) * worldWidth;
+    const bottom = top + worldWidth;
+    let sum = 0;
+    let count = 0;
+    for (const index of [top + left, top + right, bottom + left, bottom + right]) {
+      if (ice && values[index] === 255) continue;
+      sum += values[index];
+      count++;
+    }
+    return count ? sum / count : 255;
+  }
+
   function updateInspection() {
     if (!location) return;
     const land = oceanLandAt(location.world);
@@ -1280,8 +1295,8 @@ if (typeof document !== "undefined") {
     document.querySelector('#tip-temperature-label').textContent = tipMode.temperature;
     document.querySelector('#tip-anomaly-label').textContent = tipMode.legend;
     const anomaly = source?.values[index];
-    const temperatureText = temperature === undefined || (isOcean() && temperature === missing) ? '—' : `${(temperature / 100).toFixed(2)} °C`;
-    const anomalyText = anomaly === undefined || (isOcean() && anomaly === missing) ? '—' : `${anomaly > 0 ? '+' : ''}${(anomaly / 100).toFixed(2)} °C`;
+    const temperatureText = temperature === undefined || temperature === missing ? '—' : `${(temperature / 100).toFixed(2)} °C`;
+    const anomalyText = anomaly === undefined || anomaly === missing ? '—' : `${anomaly > 0 ? '+' : ''}${(anomaly / 100).toFixed(2)} °C`;
     tipTemperature.textContent = temperatureText;
     tipAnomaly.textContent = anomalyText;
     tipLocation.textContent = coord;
@@ -1291,17 +1306,17 @@ if (typeof document !== "undefined") {
       `${coord} · ${tempLabel} ${temperatureText} · Anomaly ${anomalyText}`;
 
     const surfaceLand = isOcean() ? land : activeSurface(iceLayer) && atmosphereLandAt(location.world);
-    const sample = gridRow(location.world.y) * worldWidth + mod(Math.round(location.world.x), worldWidth);
+    const sample = index;
     for (const s of surfaces) {
       if (s === normalLayer) continue;
       const snow = s === snowLayer;
       s.tip.hidden = !activeSurface(s) || !s.grid || (snow ? !surfaceLand : s === iceLayer ? surfaceLand : land);
       if (snow) normalLayer.tip.hidden = s.tip.hidden;
       if (s.tip.hidden) continue;
-      const n = s.grid.values[sample];
+      const n = surfaceAt(s.grid.values, x, y, s === iceLayer);
       const solar = s.name === 'solar';
       const value = snow ? (n === 65535 ? '—' : (n / 10).toFixed(1) + ' cm') :
-        solar ? n.toFixed(1) + ' W/m²' : n === 255 ? '—' : n + '%';
+        solar ? n.toFixed(1) + ' W/m²' : n === 255 ? '—' : Math.round(n) + '%';
       s.tip.querySelector('dd').textContent = value;
       if (snow) {
         const anomaly = snowDifference(n, normalLayer.grid?.values[sample]);
@@ -1310,7 +1325,7 @@ if (typeof document !== "undefined") {
       }
       else output.value += (solar ? ' · Solar ' : ' · Ice ') + value;
     }
-    const wind = !land ? windAt(location.world.x, location.world.y, {}, true) : undefined;
+    const wind = !land ? windAt(x, projectLatitude(lat), {}, true) : undefined;
     tipWind.hidden = !wind;
     if (wind) {
       const bearing = mod(Math.atan2(wind.east, wind.north) / radians, 360);
@@ -1514,7 +1529,7 @@ if (typeof document !== "undefined") {
       const target = y * image.width * 4;
       for (let x = 0; x < image.width; x++) {
         const value = values[source + x % worldWidth];
-        if (ocean && value === missing) continue;
+        if (value === missing) continue;
         const position = (clamp(value, -limit, limit) + limit) / (limit / 2);
         const start = Math.min(3, Math.floor(position));
         const mix = position - start;
@@ -1571,9 +1586,10 @@ if (typeof document !== "undefined") {
 
   function updateStatus() {
     updateSchedule();
-    const fresh = snapshot && !mode.failed && Date.now() - Date.parse(snapshot.valid) < 66 * 3600000;
-    status.dataset.live = Boolean(fresh);
-    statusText.textContent = fresh ? (snapshot.sstSource === 'RTOFS' ? 'Daily mean · Provisional model' : isOcean() && snapshot.preliminary ? 'Daily mean · Preliminary SST' : 'Daily mean') :
+    const fresh = snapshot && !needsRefresh(mode) && Date.now() - Date.parse(snapshot.valid) < 66 * 3600000;
+    status.dataset.live = Boolean(fresh && !checkFailed);
+    statusText.textContent = fresh && checkFailed ? 'Publication check failed' :
+      fresh ? (snapshot.sstSource === 'RTOFS' ? 'Daily mean · Provisional model' : isOcean() && snapshot.preliminary ? 'Daily mean · Preliminary SST' : 'Daily mean') :
       snapshot ? 'Showing previous daily map' : mode.refreshing ? 'Loading daily map' : 'Daily data unavailable';
   }
 
@@ -1632,7 +1648,7 @@ if (typeof document !== "undefined") {
 
   function showSnapshot() {
     snapshot = mode.snapshot;
-    if (isOcean() && snapshot && !modes.atmosphere.snapshot) refresh(modes.atmosphere);
+    if (isOcean() && snapshot && needsRefresh(modes.atmosphere)) refresh(modes.atmosphere);
     syncSurfaces();
     naturalEvents?.update(isOcean(), modes.atmosphere.snapshot);
     document.querySelector('#map-source').textContent = snapshot?.sstSource === 'RTOFS'
@@ -1653,7 +1669,13 @@ if (typeof document !== "undefined") {
     updateStatus();
   }
 
+  // Target publication and last usable snapshots are independent.
   let generation;
+  let checkFailed = false;
+  function needsRefresh(layer) {
+    return !layer.snapshot || layer.failed ||
+      Date.parse(layer.snapshot.updatedAt) < Date.parse(generation);
+  }
   async function refresh(layerMode = mode, initialPayload) {
     if (layerMode.refreshing) return;
     const label = layerMode === modes.ocean ? 'Ocean' : 'Atmosphere';
@@ -1691,11 +1713,7 @@ if (typeof document !== "undefined") {
         layerMode.snapshot = { ...header, values, globalMean: globalMean(values, layerMode === modes.ocean), temperatures: decode(1), east: decode(2),
           north: decode(3), speeds: decode(4), image: paint(values, layerMode) };
       }
-      if (generation !== header.updatedAt) {
-        const other = layerMode === modes.ocean ? modes.atmosphere : modes.ocean;
-        other.snapshot = undefined;
-        generation = header.updatedAt;
-      }
+      generation = header.updatedAt;
       record(label + ' map loaded and validated for ' + header.valid.slice(0, 10));
       layerMode.failed = false;
     } catch (error) {
@@ -1752,7 +1770,7 @@ if (typeof document !== "undefined") {
       tooltip.hidden = true;
       showSnapshot();
       if (ocean) loadOceanBoundaries();
-      if (!mode.snapshot) refresh();
+      if (needsRefresh(mode)) refresh();
     };
   }
 
@@ -1774,18 +1792,14 @@ if (typeof document !== "undefined") {
         const latest = await response.json();
         if (!Number.isFinite(Date.parse(latest.updatedAt))) throw Error();
         record(Date.parse(latest.updatedAt) > Date.parse(generation) ? 'New publication detected' : 'Publication checked · no newer maps');
-        if (Date.parse(latest.updatedAt) > Date.parse(generation)) {
-          generation = latest.updatedAt;
-          modes.atmosphere.snapshot = modes.ocean.snapshot = undefined;
-          await refresh();
-          return;
-        }
-        if (!mode.snapshot || mode.failed) return refresh();
-        mode.failed = false;
+        checkFailed = false;
+        if (Date.parse(latest.updatedAt) > Date.parse(generation)) generation = latest.updatedAt;
       } catch {
         record('Publication check failed', 'FAIL');
-        mode.failed = true;
+        checkFailed = true;
       }
+      if (needsRefresh(mode)) refresh();
+      if (isOcean() && needsRefresh(modes.atmosphere)) refresh(modes.atmosphere);
       updateStatus();
     }
     setInterval(checkPublication, 60_000);
