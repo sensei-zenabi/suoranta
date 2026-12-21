@@ -45,3 +45,20 @@ test('land snow retains millimetres, including deep snow, and distinguishes miss
   await assert.rejects(decodeSurface(grid('ice'), 'snow', day));
   await assert.rejects(decodeSurface(grid('snow'), 'snow', '2026-12-20'));
 });
+
+test('snow anomaly uses complete matching normals and signed centimetres', async () => {
+  const { snowDifference } = require('../map.js');
+  const layer = 'snow-normal';
+  const meta = { baseline: '1991-2020', source: 'ERA5', samples: 120 };
+  const data = await decodeSurface(grid(layer, meta, undefined, 132), layer, day);
+  assert.equal(snowDifference(150, data[0]), '+1.8 cm');
+  assert.equal(snowDifference(0, data[0]), '-13.2 cm');
+  assert.equal(snowDifference(0, 0), '0.0 cm');
+  for (const n of [undefined, 65535]) {
+    assert.equal(snowDifference(n, 0), '—');
+    assert.equal(snowDifference(0, n), '—');
+  }
+  for (const patch of [{ samples: 119 }, { baseline: '1981-2010' }, { day: '2026-12-18' }]) {
+    await assert.rejects(decodeSurface(grid(layer, { ...meta, ...patch }), layer, day));
+  }
+});
