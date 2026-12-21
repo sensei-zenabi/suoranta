@@ -68,3 +68,13 @@ test('snow anomaly uses complete matching normals and signed centimetres', async
     await assert.rejects(decodeSurface(grid(layer, { ...meta, ...patch }), layer, day));
   }
 });
+
+test('exclude mixed ice and tagged samples while keeping ordinary deep snow', async () => {
+  const { snowDifference } = require('../map.js');
+  const meta = { baseline: '1991-2020', source: 'ERA5', samples: 120 };
+  for (const n of [33123, 33212, 65534]) assert.equal(snowDifference(188, n), 'N/A');
+  assert.equal(snowDifference(12000, 5000), '+700.0 cm');
+  const blob = grid('snow-normal', { ...meta, iceScreen: 1 }, undefined, 65534);
+  assert.equal((await decodeSurface(blob, 'snow-normal', day))[0], 65534);
+  await assert.rejects(decodeSurface(grid('snow-normal', meta, undefined, 65534), 'snow-normal', day));
+});

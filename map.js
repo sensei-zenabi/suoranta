@@ -472,7 +472,8 @@ async function decodeSurface(blob, layer, day) {
   for (let i = 0; i < size; i++) {
     if (snow) {
       values[i] = view.getUint16(2 * i, true);
-      if (values[i] > 60000 && values[i] !== 65535) throw Error('Invalid snow depth');
+      if (values[i] > 60000 && values[i] !== 65535 &&
+          !(layer === 'snow-normal' && h.iceScreen === 1 && values[i] === 65534)) throw Error('Invalid snow depth');
       continue;
     }
     if (solar) values[i] = view.getUint16(2 * i, true) / 10;
@@ -480,11 +481,15 @@ async function decodeSurface(blob, layer, day) {
   }
   return values;
 }
+// Conservative mixing allowance around the IFS permanent-ice reference.
+function iceReference(normal) {
+  return Math.abs(normal - 100000 / 3) <= 10000 / 3;
+}
+
 function snowDifference(current, normal) {
+  if (normal === 65534 && Number.isInteger(current) && current >= 0 && current <= 60000) return 'N/A';
   if (![current, normal].every(n => Number.isInteger(n) && n >= 0 && n <= 60000)) return '—';
-  // ECMWF IFS permanent snow (section 8, Treatment of permanent snow area):
-  // 10 m water equivalent at 300 kg/m³. Allow 1 cm for packing and rounding.
-  if (Math.abs(normal - 100000 / 3) <= 10) return 'N/A';
+  if (iceReference(normal)) return 'N/A';
   const mm = current - normal;
   return (mm > 0 ? '+' : '') + (mm / 10).toFixed(1) + ' cm';
 }
@@ -774,6 +779,14 @@ if (typeof document !== "undefined") {
     tip: document.querySelector('#tip-' + name), enabled: false, attempts: 0,
   }));
   const [solarLayer, iceLayer, snowLayer, normalLayer] = surfaces;
+  const iceMask = new Uint8Array(worldWidth * gridRows);
+  const runs = globalThis.budostackGlaciers;
+  const maskReady = Array.isArray(runs) && runs.length > 0 && runs.length % 2 === 0 &&
+    runs.every((n, i) => Number.isInteger(n) && n >= 0 && n <= iceMask.length && (!i || n > runs[i - 1]));
+  if (maskReady) {
+    for (let i = 0; i < runs.length; i += 2) iceMask.fill(1, runs[i], runs[i + 1]);
+  } else record('Glacier mask missing · snow anomalies unavailable', 'FAIL');
+
   const solarColors = ['#191b42', '#554395', '#ad447b', '#ef7045', '#ffbc47', '#fff7b2'];
   const solarKey = document.querySelector('#solar-key');
   solarKey.querySelector('.scale').style.backgroundImage = 'linear-gradient(90deg,' + solarColors.join(',') + ')';
@@ -873,6 +886,17 @@ if (typeof document !== "undefined") {
       if (!response.ok) throw Error('HTTP ' + response.status);
       const values = await decodeSurface(await response.blob(), s.name, day);
       if (s.pending !== controller) return;
+      if (s === normalLayer && maskReady) {
+        let excluded = 0;
+        for (let i = 0; i < values.length; i++) {
+          if (values[i] === 65535) continue;
+          if (iceMask[i] || iceReference(values[i]) || values[i] === 65534) {
+            values[i] = 65534;
+            excluded++;
+          }
+        }
+        record('Snow baseline · ' + excluded + ' grid cells excluded for possible permanent ice', 'INFO');
+      }
       s.grid = s === normalLayer ? { values } : surfaceRaster(s.name, values);
       s.failed = false;
       record((s === normalLayer ? 'ERA5 ' : 'GFS ') + s.name + ' validated · ' + day);
@@ -893,6 +917,7 @@ if (typeof document !== "undefined") {
   function syncSurfaces() {
     for (const s of surfaces) {
       const day = snapshot?.valid.slice(0, 10);
+      if (!day) continue;
       if (s.day !== day) {
         s.pending?.abort();
         Object.assign(s, { day, pending: null, grid: null, failed: false, attempts: 0 });
@@ -1221,11 +1246,25 @@ if (typeof document !== "undefined") {
     location = { world, pinned };
     updateInspection();
     tooltip.hidden = false;
+    positionTooltip(point);
+    if (redrawPin) scheduleDraw();
+  }
+
+  function positionTooltip(point) {
+    if (!location || tooltip.hidden) return;
+    if (!point) {
+      const { left, top, factor } = mapCamera();
+      const dx = mod(location.world.x - center.x + worldWidth / 2, worldWidth) - worldWidth / 2;
+      point = { x: (center.x + dx - left) * factor, y: (location.world.y - top) * factor };
+    }
+    if (point.x < 0 || point.x > width() || point.y < 0 || point.y > height()) {
+      tooltip.hidden = true;
+      return;
+    }
     tooltip.style.left = `${clamp(point.x + 14, 4, width() - tooltip.offsetWidth - 4)}px`;
-    const above = pinned && point.y > height() / 2;
+    const above = location.pinned && point.y > height() / 2;
     const top = above ? point.y - tooltip.offsetHeight - 14 : point.y + 14;
     tooltip.style.top = `${clamp(top, 4, height() - tooltip.offsetHeight - 4)}px`;
-    if (redrawPin) scheduleDraw();
   }
 
   function inspectionCell(land = oceanLandAt(location.world)) {
@@ -1240,7 +1279,8 @@ if (typeof document !== "undefined") {
   }
 
   function oceanLandAt({ x, y }) {
-    if (!isOcean() || !oceanPolygons) return false;
+    if (!isOcean()) return false;
+    if (!oceanPolygons) return atmosphereLandAt({ x, y });
     const column = mod(x, worldWidth);
     landCtx.save();
     landCtx.resetTransform();
@@ -1319,7 +1359,7 @@ if (typeof document !== "undefined") {
         solar ? n.toFixed(1) + ' W/m²' : n === 255 ? '—' : Math.round(n) + '%';
       s.tip.querySelector('dd').textContent = value;
       if (snow) {
-        const anomaly = snowDifference(n, normalLayer.grid?.values[sample]);
+        const anomaly = maskReady ? snowDifference(n, normalLayer.grid?.values[sample]) : '—';
         normalLayer.tip.querySelector('dd').textContent = anomaly;
         output.value += ' · Snow depth ' + value + ' · Snow anomaly ' + anomaly;
       }
@@ -1338,6 +1378,7 @@ if (typeof document !== "undefined") {
       tipWindDirection.textContent = direction;
       output.value += ` · ${mode.layer} ${speed} · ${direction}`;
     }
+    positionTooltip();
   }
 
   canvas.addEventListener('pointerdown', event => {
@@ -1445,6 +1486,7 @@ if (typeof document !== "undefined") {
     landCanvas.width = canvas.width;
     landCanvas.height = canvas.height;
     constrain();
+    positionTooltip();
     windOverlay?.resize(width(), height(), pixelRatio);
     scheduleDraw();
   }).observe(view);
@@ -1486,19 +1528,27 @@ if (typeof document !== "undefined") {
     return { path, outlines };
   }
 
+  let boundaryRetry;
+  let boundaryFailures = 0;
   async function loadOceanBoundaries() {
     if (oceanBoundaries || loadingOceanBoundaries) return;
+    clearTimeout(boundaryRetry);
     loadingOceanBoundaries = true;
     try {
       const polygons = await loadScriptValue('assets/ocean-world.js', 'budostackOceanWorld');
-      oceanRings = polygons;
-      oceanBoundaries = new Path2D();
-      oceanPolygons = polygons.map(rings => {
+      if (!Array.isArray(polygons) || !polygons.length) throw Error('Empty boundaries');
+      const combined = new Path2D();
+      const indexed = polygons.map(rings => {
         const polygon = { path: new Path2D(), left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
         addPolygon(polygon.path, rings, polygon);
-        oceanBoundaries.addPath(polygon.path);
+        combined.addPath(polygon.path);
         return polygon;
       });
+      oceanRings = polygons;
+      oceanBoundaries = combined;
+      oceanPolygons = indexed;
+      record(boundaryFailures ? 'Detailed ocean boundaries restored' : 'Ocean boundaries loaded');
+      boundaryFailures = 0;
       if (isOcean()) {
         updateInspection();
         scheduleDraw();
@@ -1506,7 +1556,13 @@ if (typeof document !== "undefined") {
     } catch (error) {
       console.error(error);
     } finally {
-      record(oceanBoundaries ? 'Ocean boundaries loaded' : 'Ocean boundaries unavailable', oceanBoundaries ? 'OK' : 'FAIL');
+      if (!oceanBoundaries) {
+        record(atmosphereBoundaries ? 'Simplified ocean boundaries in use · retry scheduled' :
+          'Ocean boundaries unavailable · retry scheduled', atmosphereBoundaries ? 'WARN' : 'FAIL');
+        boundaryRetry = setTimeout(() => {
+          if (isOcean()) loadOceanBoundaries();
+        }, Math.min(300000, 15000 * 2 ** boundaryFailures++));
+      }
       loadingOceanBoundaries = false;
     }
   }
@@ -1672,6 +1728,7 @@ if (typeof document !== "undefined") {
   // Target publication and last usable snapshots are independent.
   let generation;
   let checkFailed = false;
+  let reportedQuality;
   function needsRefresh(layer) {
     return !layer.snapshot || layer.failed ||
       Date.parse(layer.snapshot.updatedAt) < Date.parse(generation);
@@ -1793,6 +1850,16 @@ if (typeof document !== "undefined") {
         if (!Number.isFinite(Date.parse(latest.updatedAt))) throw Error();
         record(Date.parse(latest.updatedAt) > Date.parse(generation) ? 'New publication detected' : 'Publication checked · no newer maps');
         checkFailed = false;
+        if (latest.quality && latest.updatedAt !== reportedQuality && latest.updatedAt === generation) {
+          reportedQuality = latest.updatedAt;
+          for (const key of ['latest', 'ocean']) {
+            const item = latest.quality[key];
+            if (!item || !Number.isFinite(item.coverage)) continue;
+            const label = key === 'latest' ? 'Atmosphere' : 'Ocean';
+            record(label + ' · publication checks passed · temperature coverage ' + item.coverage + '%');
+            if (item.warning) record(label + ' · ' + item.warning, 'WARN');
+          }
+        }
         if (Date.parse(latest.updatedAt) > Date.parse(generation)) generation = latest.updatedAt;
       } catch {
         record('Publication check failed', 'FAIL');
@@ -1803,6 +1870,7 @@ if (typeof document !== "undefined") {
       updateStatus();
     }
     setInterval(checkPublication, 60_000);
+    setTimeout(checkPublication, 5000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) checkPublication();
     });

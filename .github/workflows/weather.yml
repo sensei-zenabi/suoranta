@@ -150,11 +150,15 @@ jobs:
           python tools/test_daily.py
           python tools/daily.py publish "$DAY"
           python tools/daily_check.py "$DAY"
+      - name: Check published grid values and area means
+        run: |
+          python tools/test_quality.py
+          python tools/quality.py
       - name: Stage site interface
         run: |
           mkdir -p _site/assets
           cp index.html style.css map.js flow.js CNAME _site/
-          cp assets/world.js assets/ocean-world.js _site/assets/
+          cp assets/glaciers.js assets/world.js assets/ocean-world.js _site/assets/
       - name: Name this build artifact
         id: artifact
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"

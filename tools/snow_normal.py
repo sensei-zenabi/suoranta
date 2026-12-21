@@ -30,6 +30,11 @@ def physical(sd, density):
   return depth
 
 
+def permanent_ice(sd, density):
+  # IFS permanent snow uses 10 m water equivalent and 300 kg/m³.
+  return np.isclose(sd, 10, atol=.003, rtol=0) & np.isclose(density, 300, atol=.1, rtol=0)
+
+
 def normal(day):
   import xarray as xr
   ds = xr.open_zarr(STORE, chunks=None, storage_options={'token': 'anon'})
@@ -49,10 +54,11 @@ def normal(day):
     for attempt in range(3):
       try:
         fields = ds[['snow_depth', 'snow_density']].sel(time=stamp).transpose('latitude', 'longitude')
-        value = physical(fields.snow_depth.values, fields.snow_density.values)
+        sd, density = fields.snow_depth.values, fields.snow_density.values
+        value = physical(sd, density)
         if np.isfinite(value[land]).mean() < .9 or not np.any(value[land] > 0):
           raise ValueError(f'Incomplete snow sample {stamp}')
-        return value
+        return value, permanent_ice(sd, density)
       except Exception:
         if attempt == 2:
           raise
@@ -60,13 +66,18 @@ def normal(day):
 
   dates = samples(day)
   total = np.zeros(land.shape)
+  excluded = np.zeros(land.shape, dtype=bool)
   with ThreadPoolExecutor(max_workers=4) as pool:
-    for field in pool.map(read, dates):
+    for field, fixed in pool.map(read, dates):
+      excluded |= fixed
       total += field
   valid = land & np.isfinite(total)
   if valid.sum() < .9 * land.sum() or land.sum() < 100000:
     raise ValueError('Incomplete normal')
   grid = np.where(valid, np.rint(total / len(dates)), 65535)
+  # Missing observations retain priority over the distinct ice exclusion code.
+  grid[valid & excluded] = 65534
+  print('ERA5 permanent-ice exclusions', int((valid & excluded).sum()))
   return grid[np.ix_(rows, cols)].astype('<u2')
 
 
@@ -76,7 +87,7 @@ def main(folder, day):
     return
   grid = normal(day)
   header = dict(version=1, layer='snow-normal', day=str(day), cycles=HOURS,
-                baseline='1991-2020', source='ERA5', samples=len(samples(day)),
+                iceScreen=1, baseline='1991-2020', source='ERA5', samples=len(samples(day)),
                 retrieved=datetime.now(UTC).isoformat(timespec='seconds'))
   tmp = target.with_suffix('.tmp')
   tmp.write_bytes(gzip.compress(json.dumps(header).encode() + b'\n' + grid.tobytes(), mtime=0))
