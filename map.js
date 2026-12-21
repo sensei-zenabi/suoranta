@@ -482,6 +482,9 @@ async function decodeSurface(blob, layer, day) {
 }
 function snowDifference(current, normal) {
   if (![current, normal].every(n => Number.isInteger(n) && n >= 0 && n <= 60000)) return '—';
+  // ECMWF IFS permanent snow (section 8, Treatment of permanent snow area):
+  // 10 m water equivalent at 300 kg/m³. Allow 1 cm for packing and rounding.
+  if (Math.abs(normal - 100000 / 3) <= 10) return 'N/A';
   const mm = current - normal;
   return (mm > 0 ? '+' : '') + (mm / 10).toFixed(1) + ' cm';
 }

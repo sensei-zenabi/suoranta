@@ -54,6 +54,12 @@ test('snow anomaly uses complete matching normals and signed centimetres', async
   assert.equal(snowDifference(150, data[0]), '+1.8 cm');
   assert.equal(snowDifference(0, data[0]), '-13.2 cm');
   assert.equal(snowDifference(0, 0), '0.0 cm');
+  // Greenland, 73.75 N 40 W, plus rounding variants of the glacier value.
+  for (const normal of [33333, 33334, 33330]) {
+    assert.equal(snowDifference(1282, normal), 'N/A');
+  }
+  assert.equal(snowDifference(65535, 33334), '—');
+  assert.equal(snowDifference(1282, 1300), '-1.8 cm');
   for (const n of [undefined, 65535]) {
     assert.equal(snowDifference(n, 0), '—');
     assert.equal(snowDifference(0, n), '—');
