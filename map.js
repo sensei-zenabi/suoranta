@@ -1152,9 +1152,9 @@ if (typeof document !== "undefined") {
     if (redrawPin) scheduleDraw();
   }
 
-  function inspectionCell() {
+  function inspectionCell(land = oceanLandAt(location.world)) {
     const { x, y } = location.world;
-    if (isOcean()) {
+    if (isOcean() && !land) {
       return {
         x: mod(Math.floor(x), worldWidth) + 0.5,
         y: clamp(Math.floor((90 - unprojectLatitude(y)) * 4), 0, gridRows - 2) + 0.5,
@@ -1179,13 +1179,17 @@ if (typeof document !== "undefined") {
 
   function updateInspection() {
     if (!location) return;
-    const { x, y } = inspectionCell();
+    const land = oceanLandAt(location.world);
+    const { x, y } = inspectionCell(land);
     const lon = x / 4 - 180;
     const lat = 90 - y / 4;
     const coord = `${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${Math.abs(lon).toFixed(2)}°${lon < 0 ? 'W' : 'E'}`;
     const index = Math.floor(y) * worldWidth + Math.floor(x);
-    const land = oceanLandAt(location.world);
-    const temperature = land ? undefined : snapshot?.temperatures?.[index];
+    const air = modes.atmosphere.snapshot;
+    const samePeriod = air && snapshot && air.valid === snapshot.valid && air.end === snapshot.end;
+    const source = land ? (samePeriod ? air : undefined) : snapshot;
+    const temperature = source?.temperatures?.[index];
+    document.querySelector('#tip-temperature-label').textContent = land ? modes.atmosphere.temperature : mode.temperature;
     const anomaly = land ? undefined : snapshot?.values[index];
     const temperatureText = temperature === undefined || (isOcean() && temperature === missing) ? '—' : `${(temperature / 100).toFixed(2)} °C`;
     const anomalyText = anomaly === undefined || (isOcean() && anomaly === missing) ? '—' : `${anomaly > 0 ? '+' : ''}${(anomaly / 100).toFixed(2)} °C`;
@@ -1193,7 +1197,8 @@ if (typeof document !== "undefined") {
     tipAnomaly.textContent = anomalyText;
     tipLocation.textContent = coord;
     const tempLabel = isOcean() ? 'SST' : 'Temp';
-    output.value = isOcean() && temperatureText === '—' ? `${coord} · No SST data` :
+    output.value = land ? `${coord} · ${modes.atmosphere.temperature} ${temperatureText}` :
+      isOcean() && temperatureText === '—' ? `${coord} · No SST data` :
       `${coord} · ${tempLabel} ${temperatureText} · Anomaly ${anomalyText}`;
 
     const sample = gridRow(location.world.y) * worldWidth + mod(Math.round(location.world.x), worldWidth);
@@ -1530,6 +1535,7 @@ if (typeof document !== "undefined") {
 
   function showSnapshot() {
     snapshot = mode.snapshot;
+    if (isOcean() && snapshot && !modes.atmosphere.snapshot) refresh(modes.atmosphere);
     syncSurfaces();
     naturalEvents?.update(isOcean(), modes.atmosphere.snapshot);
     document.querySelector('#map-source').textContent = snapshot?.sstSource === 'RTOFS'
@@ -1604,6 +1610,8 @@ if (typeof document !== "undefined") {
       if (layerMode === mode) {
         if (snapshot !== mode.snapshot || !snapshot) showSnapshot();
         else updateStatus();
+      } else if (isOcean() && location) {
+        updateInspection();
       }
     }
   }
