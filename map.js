@@ -1193,7 +1193,10 @@ if (typeof document !== "undefined") {
     showPlaces = !showPlaces;
     locationsButton.setAttribute('aria-pressed', String(showPlaces));
     locationsButton.title = showPlaces ? 'Hide cities and towns' : 'Show cities and towns';
-    if (!showPlaces) labelCache.clear();
+    if (!showPlaces) {
+      labelCache.clear();
+      placeLayout = undefined;
+    }
     scheduleDraw();
   };
 
@@ -1226,55 +1229,76 @@ if (typeof document !== "undefined") {
     return image;
   }
 
-  function drawPlaces(target, left, top, factor) {
-    const w = width(), h = height(), span = worldWidth * factor;
-    const level = factor / fitZoom();
-    const maxRank = level < 1.5 ? 1 : level < 3 ? 2 : level < 6 ? 4 : level < 10 ? 6 : 10;
-    const close = level >= 10;
-    const limit = close ? Infinity : Math.max(6, Math.floor(w * h / (level >= 6 ? 8000 : 13000)));
-    const creditLeft = matchMedia('(max-width: 360px)').matches;
-    const boxes = [];
+  // Resolve collisions in world coordinates. Pan position must never decide
+  // which town wins, even across the date line or a buffer refresh.
+  let placeLayout;
+  function layoutPlaces(target, factor, maxRank) {
+    const span = worldWidth * factor;
+    const close = maxRank === 10;
+    const rowHeight = close ? 21 : 29;
+    const gap = close ? 4 : 14;
+    const rows = new Map();
+    const labels = [];
     target.save();
-    target.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     target.font = labelFont;
-    // At close zoom, centering a crowded town should reveal its name.
-    // Keep the original importance order elsewhere and avoid sorting all places.
-    let focus;
-    if (close) {
-      let nearest = 32;
-      for (const place of places) {
-        const dy = (place.y - top) * factor - h / 2;
-        if (Math.abs(dy) >= nearest) continue;
-        const dx = mod((place.x - left) * factor - w / 2 + span / 2, span) - span / 2;
-        const distance = Math.hypot(dx, dy);
-        if (distance < nearest) {
-          nearest = distance;
-          focus = place;
-        }
+    for (const place of places) {
+      if (place.rank > maxRank) break;
+      const y = place.y * factor;
+      const row = Math.floor(y / rowHeight);
+      place.width ??= Math.ceil(target.measureText(place.name).width) + 14;
+      for (const flip of close ? [false, true] : [false]) {
+        const offset = flip ? 4 - place.width : -4;
+        const x = place.x * factor + offset + place.width / 2;
+        const overlaps = other => {
+          const dx = mod(x - other.x, span);
+          return Math.abs(y - other.y) < rowHeight &&
+            Math.min(dx, span - dx) < (place.width + other.width) / 2 + gap;
+        };
+        if (rows.get(row - 1)?.some(overlaps) || rows.get(row)?.some(overlaps) ||
+            rows.get(row + 1)?.some(overlaps)) continue;
+        if (!rows.has(row)) rows.set(row, []);
+        rows.get(row).push({ x, y, width: place.width });
+        labels.push({ place, flip, offset });
+        break;
       }
     }
-    for (let i = focus ? -1 : 0; i < places.length; i++) {
-      const place = i < 0 ? focus : places[i];
-      if (i >= 0 && place === focus) continue;
-      if (place.rank > maxRank || boxes.length >= limit) break;
-      const y = Math.round((place.y - top) * factor) - 10;
-      if (y < 0 || y + 20 > h) continue;
-      const start = mod((place.x - left) * factor, span);
-      for (let dot = Math.round(start); dot < w; dot += span) {
-        place.width ??= Math.ceil(target.measureText(place.name).width) + 14;
-        for (const flip of close ? [false, true] : [false]) {
-          const x = flip ? dot + 4 - place.width : dot - 4;
-          const end = x + place.width;
-          if (x < 0 || end > w || (end > w - 54 && y < 214) ||
-              (y > h - 50 && (creditLeft ? x < 105 : end > w - 105))) continue;
-          const gap = close ? 3 : 12;
-          if (boxes.some(b => Math.abs(b.y - y) < (close ? 20 : 26) &&
-              x < b.end + gap && end + gap > b.x)) continue;
-          boxes.push({ x, end, y });
-          target.drawImage(placeLabel(place, flip), x, y, place.width, 20);
-          break;
+    target.restore();
+    return { factor, maxRank, labels };
+  }
+
+  function drawPlaces(target, left, top, factor) {
+    const w = width(), h = height(), span = worldWidth * factor;
+    if (!w || !h || !span) return;
+    const level = factor / fitZoom();
+    const maxRank = level < 1.5 ? 1 : level < 3 ? 2 : level < 6 ? 4 : level < 10 ? 6 : 10;
+    // Lay out at the lower end of each zoom band to avoid rebuilding on every pinch frame.
+    const spacing = 2 ** (Math.floor(Math.log2(factor) * 4) / 4);
+    if (placeLayout?.factor !== spacing || placeLayout.maxRank !== maxRank) {
+      placeLayout = layoutPlaces(target, spacing, maxRank);
+    }
+    const x = left * factor, y = top * factor;
+    const buffer = placeLayout.buffer;
+    if (!buffer || buffer.factor !== factor || buffer.w !== w || buffer.h !== h ||
+        Math.abs(x - buffer.x) > w / 2 || Math.abs(y - buffer.y) > h / 2) {
+      // Include half a viewport beyond each edge, including partial names and wrapped copies.
+      const items = [];
+      for (const { place, flip, offset } of placeLayout.labels) {
+        const py = place.y * factor - 10;
+        if (py + 20 < y - h / 2 || py > y + 1.5 * h) continue;
+        const start = x - w / 2 - place.width;
+        const first = start + mod(place.x * factor + offset - start, span);
+        for (let px = first; px <= x + 1.5 * w; px += span) {
+          items.push({ place, flip, px, py });
         }
       }
+      placeLayout.buffer = { x, y, w, h, factor, items };
+    }
+    target.save();
+    target.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    for (const { place, flip, px, py } of placeLayout.buffer.items) {
+      const dx = Math.round(px - x), dy = Math.round(py - y);
+      if (dx >= w || dx + place.width <= 0 || dy >= h || dy + 20 <= 0) continue;
+      target.drawImage(placeLabel(place, flip), dx, dy, place.width, 20);
     }
     target.restore();
   }
