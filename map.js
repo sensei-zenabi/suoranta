@@ -1171,17 +1171,16 @@ if (typeof document !== "undefined") {
   let showPlaces = false;
   locationsButton.onclick = async () => {
     tooltip.hidden = true;
-    const status = locationsButton.querySelector('strong');
     if (!places) {
       locationsButton.disabled = true;
-      status.textContent = '…';
+      locationsButton.title = 'Loading locations…';
       try {
         const rows = await loadScriptValue('assets/places.js', 'budostackPlaces');
         places = rows.map(([rank, lon, lat, name]) => ({
           rank, name, x: (lon + 180) * 4, y: projectLatitude(lat),
         }));
       } catch {
-        status.textContent = 'Retry';
+        locationsButton.title = 'Locations unavailable. Click to retry';
         record('Location labels unavailable', 'WARN');
         return;
       } finally {
@@ -1191,7 +1190,6 @@ if (typeof document !== "undefined") {
     showPlaces = !showPlaces;
     locationsButton.setAttribute('aria-pressed', String(showPlaces));
     locationsButton.title = showPlaces ? 'Hide cities and towns' : 'Show cities and towns';
-    status.textContent = showPlaces ? 'ON' : 'OFF';
     if (!showPlaces) labelCache.clear();
     scheduleDraw();
   };
@@ -1229,6 +1227,7 @@ if (typeof document !== "undefined") {
     const level = factor / fitZoom();
     const maxRank = level < 1.5 ? 1 : level < 3 ? 2 : level < 6 ? 4 : level < 10 ? 6 : 10;
     const limit = Math.max(6, Math.floor(w * h / (level >= 6 ? 8000 : 13000)));
+    const creditLeft = matchMedia('(max-width: 360px)').matches;
     const boxes = [];
     target.save();
     target.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -1240,10 +1239,10 @@ if (typeof document !== "undefined") {
       if (y < 0 || y + 20 > h) continue;
       const start = mod((place.x - left) * factor, span);
       for (let x = Math.round(start) - 4; x < w; x += span) {
-        if (x < 0 || (x < 128 && y < 53)) continue;
+        if (x < 0) continue;
         place.width ??= Math.ceil(target.measureText(place.name).width) + 14;
         const end = x + place.width;
-        if (end > w || (end > w - 54 && y < 174) || (end > w - 105 && y > h - 50)) continue;
+        if (end > w || (end > w - 54 && y < 214) || (y > h - 50 && (creditLeft ? x < 105 : end > w - 105))) continue;
         if (boxes.some(b => Math.abs(b.y - y) < 26 && x < b.end + 12 && end + 12 > b.x)) continue;
         boxes.push({ x, end, y });
         target.drawImage(placeLabel(place), x, y, place.width, 20);
