@@ -964,7 +964,7 @@ if (typeof document !== "undefined") {
       for (let x = first; x < right; x += worldWidth) {
         ctx.save();
         ctx.translate(x, 0);
-        if (sea && cachedIce) ctx.drawImage(cachedIce, 0, 0, worldWidth, worldHeight);
+        if (s === iceLayer && cachedIce) ctx.drawImage(cachedIce, 0, 0, worldWidth, worldHeight);
         else paintSurface(ctx, s.grid, factor, sea);
         ctx.restore();
       }
@@ -1061,7 +1061,7 @@ if (typeof document !== "undefined") {
   function buildPreview(entry) {
     if (entry !== preview || entry.levels.length || document.hidden) return;
     const { boundaries, outlines, fillLand, solar } = entry;
-    // Cache the clipped ice below wind trails, separately from the border overlay.
+    // Cache ice below wind and current trails, separately from the border overlay.
     // Limit this world-view canvas to 12 MiB even on high-density screens.
     if (entry.ice && boundaries) {
       const ice = document.createElement('canvas');
@@ -1070,7 +1070,7 @@ if (typeof document !== "undefined") {
       const target = ice.getContext('2d');
       if (target) {
         target.scale(ice.width / worldWidth, ice.height / worldHeight);
-        paintSurface(target, entry.ice, entry.fit, boundaries);
+        paintSurface(target, entry.ice, entry.fit, fillLand ? null : boundaries);
         entry.iceImage = ice;
       }
     }
@@ -1094,7 +1094,7 @@ if (typeof document !== "undefined") {
 
   function interactionLayer(boundaries, outlines, fillLand, solar, factor) {
     const snow = activeSurface(snowLayer) && snowLayer.grid;
-    const ice = !isOcean() && activeSurface(iceLayer) && iceLayer.grid;
+    const ice = activeSurface(iceLayer) && iceLayer.grid;
     if (!preview || preview.ice !== ice || preview.dpr !== pixelRatio ||
         preview.boundaries !== boundaries || preview.fillLand !== fillLand ||
         preview.solar !== solar || preview.snow !== snow || preview.fit !== fitZoom()) {
@@ -1149,13 +1149,107 @@ if (typeof document !== "undefined") {
           : { path: boundaries, outlines };
         drawOverlays(overlay, factor, visible.path, ocean || !snapshot, solar, visible.outlines);
       }
-      if (!measuring) drawPin(overlay, factor);
       overlay.restore();
+    }
+    if (showPlaces) drawPlaces(overlay, left, top, factor);
+    if (!measuring && location?.pinned) {
+      for (let x = first; x < right; x += worldWidth) {
+        overlay.save();
+        overlay.translate(x, 0);
+        drawPin(overlay, factor);
+        overlay.restore();
+      }
     }
     if (!ocean) naturalEvents?.draw(overlay, left, right, top, factor);
     drawRoute(overlay, first, right, factor);
     if (foreground) overlay.restore();
     ctx.restore();
+  }
+
+  const locationsButton = document.querySelector('#locations');
+  let places;
+  let showPlaces = false;
+  locationsButton.onclick = async () => {
+    tooltip.hidden = true;
+    const status = locationsButton.querySelector('strong');
+    if (!places) {
+      locationsButton.disabled = true;
+      status.textContent = '…';
+      try {
+        const rows = await loadScriptValue('assets/places.js', 'budostackPlaces');
+        places = rows.map(([rank, lon, lat, name]) => ({
+          rank, name, x: (lon + 180) * 4, y: projectLatitude(lat),
+        }));
+      } catch {
+        status.textContent = 'Retry';
+        record('Location labels unavailable', 'WARN');
+        return;
+      } finally {
+        locationsButton.disabled = false;
+      }
+    }
+    showPlaces = !showPlaces;
+    locationsButton.setAttribute('aria-pressed', String(showPlaces));
+    locationsButton.title = showPlaces ? 'Hide cities and towns' : 'Show cities and towns';
+    status.textContent = showPlaces ? 'ON' : 'OFF';
+    if (!showPlaces) labelCache.clear();
+    scheduleDraw();
+  };
+
+  // Keep only visible labels and a small margin of recently used sprites.
+  const labelCache = new Map();
+  const labelFont = '600 11px system-ui, sans-serif';
+  function placeLabel(place) {
+    let image = labelCache.get(place);
+    if (image) return image;
+    image = document.createElement('canvas');
+    image.width = Math.ceil(place.width * pixelRatio);
+    image.height = Math.ceil(20 * pixelRatio);
+    const pen = image.getContext('2d');
+    pen.scale(pixelRatio, pixelRatio);
+    pen.font = labelFont;
+    pen.lineJoin = 'round';
+    pen.strokeStyle = '#09151ee6';
+    pen.fillStyle = '#fff';
+    pen.beginPath();
+    pen.arc(4, 10, 2, 0, Math.PI * 2);
+    pen.lineWidth = 2;
+    pen.stroke();
+    pen.fill();
+    pen.lineWidth = 3;
+    pen.strokeText(place.name, 10, 14);
+    pen.fillText(place.name, 10, 14);
+    if (labelCache.size >= 256) labelCache.delete(labelCache.keys().next().value);
+    labelCache.set(place, image);
+    return image;
+  }
+
+  function drawPlaces(target, left, top, factor) {
+    const w = width(), h = height(), span = worldWidth * factor;
+    const level = factor / fitZoom();
+    const maxRank = level < 1.5 ? 1 : level < 3 ? 2 : level < 6 ? 4 : level < 10 ? 6 : 10;
+    const limit = Math.max(6, Math.floor(w * h / (level >= 6 ? 8000 : 13000)));
+    const boxes = [];
+    target.save();
+    target.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    target.font = labelFont;
+    // Candidates are sorted by cartographic importance, then population.
+    for (const place of places) {
+      if (place.rank > maxRank || boxes.length >= limit) break;
+      const y = Math.round((place.y - top) * factor) - 10;
+      if (y < 0 || y + 20 > h) continue;
+      const start = mod((place.x - left) * factor, span);
+      for (let x = Math.round(start) - 4; x < w; x += span) {
+        if (x < 0 || (x < 128 && y < 53)) continue;
+        place.width ??= Math.ceil(target.measureText(place.name).width) + 14;
+        const end = x + place.width;
+        if (end > w || (end > w - 54 && y < 174) || (end > w - 105 && y > h - 50)) continue;
+        if (boxes.some(b => Math.abs(b.y - y) < 26 && x < b.end + 12 && end + 12 > b.x)) continue;
+        boxes.push({ x, end, y });
+        target.drawImage(placeLabel(place), x, y, place.width, 20);
+      }
+    }
+    target.restore();
   }
 
   function drawOverlays(ctx, factor, boundaries, fillLand, coast, outlines, previewPass = false) {
@@ -1599,6 +1693,7 @@ if (typeof document !== "undefined") {
 
   new ResizeObserver(() => {
     if (!view.clientWidth) return;
+    labelCache.clear();
     pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(view.clientWidth * pixelRatio);
     canvas.height = Math.round(view.clientHeight * pixelRatio);

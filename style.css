@@ -51,6 +51,11 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: 
 #wind-trails, #ocean-land { position: absolute; inset: 0; pointer-events: none; }
 #wind-trails[hidden], #ocean-land[hidden] { display: none; }
 canvas.dragging { cursor: grabbing; }
+#locations { position: absolute; top: 13px; left: 13px; height: 36px; border: 1px solid #637984; border-radius: 5px; background: #111f27ed; color: var(--text); font: .75rem var(--mono); cursor: pointer; }
+#locations:hover { background: #28434d; }
+#locations strong { color: var(--muted); display: inline-block; min-width: 3ch; }
+#locations[aria-pressed=true] { border-color: var(--accent); }
+#locations[aria-pressed=true] strong { color: var(--accent); }
 .map-controls { display: grid; position: absolute; top: 13px; right: 13px; gap: 4px; }
 .map-controls button { width: 36px; height: 36px; cursor: pointer; border: 1px solid #637984; color: #f0f7f5; background: #111f27ed; border-radius: 5px; font-size: 20px; line-height: 1; }
 .map-controls button:hover { background: #28434d; }
