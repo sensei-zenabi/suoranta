@@ -7,12 +7,13 @@
   <meta name="description" content="Explore global air and sea surface temperature anomalies, winds and ocean currents using NOAA data.">
   <title>BUDOSTACK | Derived from NOAA data</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2310191f'/%3E%3Cg fill='none' stroke='%23a7e4c4' stroke-width='1.2'%3E%3Ccircle cx='16' cy='16' r='12'/%3E%3Cellipse cx='16' cy='16' rx='5.5' ry='12'/%3E%3Cpath d='M4 16h24M7 10h18M7 22h18'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=footer4">
+  <link rel="stylesheet" href="style.css?v=measure1">
   <script defer src="assets/world.js"></script>
   <script defer src="data/latest.js"></script>
   <script defer src="assets/glaciers.js"></script>
   <script defer src="flow.js"></script>
-  <script defer src="map.js?v=borders1"></script>
+  <script defer src="assets/geodesic.js"></script>
+  <script defer src="map.js?v=measure1"></script>
 </head>
 <body>
   <header class="masthead">
@@ -73,9 +74,15 @@
             <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
             <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
             <button type="button" id="reset" aria-label="Reset map view" title="Reset map view">⌂</button>
+            <button type="button" id="measure" aria-label="Measure distance" aria-pressed="false" title="Measure distance">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v4m4-4v3m4-3v4m4-4v3"/></g>
+              </svg>
+            </button>
           </div>
           <div class="tooltip" id="tooltip" hidden>
             <dl>
+              <div id="tip-distance" hidden><dt>Distance</dt><dd aria-live="polite">0.000 km</dd></div>
               <dt id="tip-temperature-label">Mean temperature</dt><dd id="tip-temperature"></dd>
               <dt id="tip-anomaly-label">Temperature anomaly</dt><dd id="tip-anomaly"></dd>
               <div id="tip-solar" hidden><dt>Mean solar flux</dt><dd></dd></div>
@@ -130,7 +137,7 @@
           </div>
         </div>
       </div>
-      <p class="map-note" id="map-help">Drag or use the arrow keys to pan across the date line. Scroll or use + and − to zoom. Zoom out to see the whole globe. Press Enter to inspect the map center.</p>
+      <p class="map-note" id="map-help">Drag or use the arrow keys to pan across the date line. Scroll or use + and − to zoom. Zoom out to see the whole globe. Press Enter to inspect the map center. Use the ruler to measure a route. Click or tap to add a waypoint, select it again to remove it, or turn the ruler off to clear the route.</p>
     </section>
 
     <section class="methodology" id="methodology" aria-labelledby="method-title">

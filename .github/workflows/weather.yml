@@ -158,7 +158,7 @@ jobs:
         run: |
           mkdir -p _site/assets
           cp index.html style.css map.js flow.js CNAME _site/
-          cp assets/glaciers.js assets/world.js assets/ocean-world.js _site/assets/
+          cp assets/geodesic.js assets/glaciers.js assets/world.js assets/ocean-world.js _site/assets/
       - name: Name this build artifact
         id: artifact
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"

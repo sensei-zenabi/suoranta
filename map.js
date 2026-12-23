@@ -1129,10 +1129,11 @@ if (typeof document !== "undefined") {
           : { path: boundaries, outlines };
         drawOverlays(overlay, factor, visible.path, ocean || !snapshot, solar, visible.outlines);
       }
-      drawPin(overlay, factor);
+      if (!measuring) drawPin(overlay, factor);
       overlay.restore();
     }
     if (!ocean) naturalEvents?.draw(overlay, left, right, top, factor);
+    drawRoute(overlay, first, right, factor);
     if (foreground) overlay.restore();
     ctx.restore();
   }
@@ -1194,6 +1195,93 @@ if (typeof document !== "undefined") {
       if (previewPass) stroke(ctx);
       else paintBorders(ctx, stroke);
     }
+  }
+
+  const measureButton = document.querySelector('#measure');
+  const distanceTip = document.querySelector('#tip-distance');
+  const waypoints = [];
+  let measuring = false;
+  measureButton.disabled = !globalThis.geodesic;
+  measureButton.onclick = () => {
+    measuring = !measuring;
+    measureButton.setAttribute('aria-pressed', String(measuring));
+    measureButton.title = measuring ? 'Stop measuring and clear route' : 'Measure distance';
+    distanceTip.hidden = !measuring;
+    tooltip.hidden = true;
+    if (location) location.pinned = false;
+    waypoints.length = 0;
+    distanceTip.querySelector('dd').textContent = '0.000 km';
+    scheduleDraw();
+  };
+
+  // Cache each incoming geodesic in world coordinates, independent of the camera.
+  function routeLeg(a, b) {
+    const geo = globalThis.geodesic.Geodesic;
+    const line = geo.WGS84.InverseLine(a.lat, a.lon, b.lat, b.lon);
+    const path = new Path2D();
+    path.moveTo(a.x, a.y);
+    const steps = Math.max(1, Math.ceil(line.s13 / 40000));
+    for (let i = 1; i <= steps; i++) {
+      const { lat2, lon2 } = line.Position(line.s13 * i / steps, geo.STANDARD | geo.LONG_UNROLL);
+      path.lineTo((lon2 + 180) * 4, projectLatitude(lat2));
+    }
+    return { path, meters: line.s13 };
+  }
+
+  function editRoute(point, radius) {
+    const world = worldPoint(point);
+    if (world.y < 0 || world.y > worldHeight) return;
+    const x = mod(world.x, worldWidth);
+    const y = world.y;
+    let index = -1;
+    let nearest = radius / zoom();
+    waypoints.forEach((p, i) => {
+      const dx = Math.abs(p.x - x);
+      const d = Math.hypot(Math.min(dx, worldWidth - dx), p.y - y);
+      if (d <= nearest) {
+        nearest = d;
+        index = i;
+      }
+    });
+    if (index < 0) {
+      index = waypoints.length;
+      waypoints.push({ x, y, lat: clamp(unprojectLatitude(y), -90, 90), lon: x / 4 - 180 });
+    } else {
+      waypoints.splice(index, 1);
+    }
+    // Only the new point or the successor of a removed point needs a new leg.
+    const next = waypoints[index];
+    if (next) next.leg = index ? routeLeg(waypoints[index - 1], next) : null;
+    const meters = waypoints.reduce((sum, p) => sum + (p.leg?.meters ?? 0), 0);
+    distanceTip.querySelector('dd').textContent = (meters / 1000).toFixed(3) + ' km';
+    inspect(point, true);
+  }
+
+  function drawRoute(ctx, first, right, factor) {
+    if (!waypoints.length) return;
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = 'round';
+    // Unrolled geodesics may enter the view from either adjacent world copy.
+    for (let x = first - worldWidth; x < right + worldWidth; x += worldWidth) {
+      ctx.save();
+      ctx.translate(x, 0);
+      for (const [color, size] of [['#10191f', 5], ['#ffda67', 2.5]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = size / factor;
+        for (const p of waypoints) if (p.leg) ctx.stroke(p.leg.path);
+      }
+      ctx.fillStyle = '#ffda67';
+      ctx.strokeStyle = '#10191f';
+      ctx.lineWidth = 2 / factor;
+      for (const p of waypoints) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5 / factor, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   function drawPin(ctx, factor) {
@@ -1429,7 +1517,8 @@ if (typeof document !== "undefined") {
     record('NASA EONET overlay unavailable', 'FAIL');
   }
 
-  function inspectTap(point) {
+  function inspectTap(point, touch = false) {
+    if (measuring) return editRoute(point, touch ? 16 : 9);
     if (!isOcean() && naturalEvents?.inspect(point)) tooltip.hidden = true;
     else inspect(point, true);
   }
@@ -1441,7 +1530,7 @@ if (typeof document !== "undefined") {
       if (event.type === 'pointerup' && !dragged) {
         const end = screenPoint(event);
         if (event.pointerType !== 'touch') inspectTap(end);
-        else if (withinTap(start, end)) inspectTap(start);
+        else if (withinTap(start, end)) inspectTap(start, true);
       }
       canvas.classList.remove('dragging');
     }
@@ -1469,7 +1558,12 @@ if (typeof document !== "undefined") {
       case '=': changeZoom(1.5); break;
       case '-': changeZoom(1 / 1.5); break;
       case 'Home': reset(); break;
-      case 'Enter': inspect({ x: width() / 2, y: height() / 2 }, true); break;
+      case 'Enter': {
+        const point = { x: width() / 2, y: height() / 2 };
+        if (measuring) editRoute(point, 9);
+        else inspect(point, true);
+        break;
+      }
       default: return;
     }
     event.preventDefault();
