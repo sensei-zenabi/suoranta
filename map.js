@@ -616,12 +616,12 @@ if (typeof document !== "undefined") {
   const pole = millerScale * Math.asinh(Math.tan(0.8 * Math.PI / 2));
   const worldHeight = 2 * pole;
   const maxZoom = 16;
-  const atmosphereRings = globalThis.budostackWorld;
-  let oceanRings;
-  let atmosphereBoundaries;
-  let oceanBoundaries;
-  let oceanPolygons;
-  let loadingOceanBoundaries = false;
+  const fallbackRings = globalThis.budostackWorld;
+  let detailedRings;
+  let fallbackBoundaries;
+  let detailedBoundaries;
+  let detailedPolygons;
+  let loadingDetailedBoundaries = false;
   let snapshot;
   let location;
   let scale;
@@ -945,9 +945,9 @@ if (typeof document !== "undefined") {
       for (let x = first; x < right; x += worldWidth) {
         ctx.save();
         ctx.translate(x, 0);
-        if (s === iceLayer && !isOcean() && atmosphereBoundaries) {
+        if (s === iceLayer && !isOcean() && (detailedBoundaries || fallbackBoundaries)) {
           if (!atmosphereSea) {
-            atmosphereSea = new Path2D(atmosphereBoundaries);
+            atmosphereSea = new Path2D(detailedBoundaries ?? fallbackBoundaries);
             atmosphereSea.rect(0, 0, worldWidth, worldHeight);
           }
           ctx.clip(atmosphereSea, 'evenodd');
@@ -970,8 +970,8 @@ if (typeof document !== "undefined") {
   const outlineCache = new WeakMap();
   function mapOutlines(boundaries) {
     if (outlineCache.has(boundaries)) return outlineCache.get(boundaries);
-    const ocean = boundaries === oceanBoundaries;
-    const polygons = ocean ? oceanRings : atmosphereRings;
+    const detailed = boundaries === detailedBoundaries;
+    const polygons = detailed ? detailedRings : fallbackRings;
     const edges = new Map();
     const keyOf = ([x, y], [u, v]) => x < u || (x === u && y < v)
       ? `${x},${y}:${u},${v}` : `${u},${v}:${x},${y}`;
@@ -987,7 +987,7 @@ if (typeof document !== "undefined") {
     }
     const paths = { inland: new Path2D(), coast: new Path2D() };
     polygons.forEach((polygon, index) => {
-      const part = ocean ? { inland: new Path2D(), coast: new Path2D() } : paths;
+      const part = detailed ? { inland: new Path2D(), coast: new Path2D() } : paths;
       for (const ring of polygon) {
         let a = ring[ring.length - 1];
         let previous;
@@ -1008,8 +1008,8 @@ if (typeof document !== "undefined") {
           previous = kind;
         }
       }
-      if (ocean) {
-        oceanPolygons[index].outlines = part;
+      if (detailed) {
+        detailedPolygons[index].outlines = part;
         paths.inland.addPath(part.inland);
         paths.coast.addPath(part.coast);
       }
@@ -1114,7 +1114,7 @@ if (typeof document !== "undefined") {
     paintSurfaces(first, right, factor);
 
     const overlay = foreground ? landCtx : ctx;
-    const boundaries = ocean ? oceanBoundaries ?? atmosphereBoundaries : atmosphereBoundaries;
+    const boundaries = detailedBoundaries ?? fallbackBoundaries;
     const outlines = boundaries && mapOutlines(boundaries);
     const image = interactionLayer(boundaries, outlines, ocean || !snapshot, solar, factor);
     if (foreground) prepareLayer(overlay, left, top, right, factor);
@@ -1124,8 +1124,8 @@ if (typeof document !== "undefined") {
       if (image) {
         overlay.drawImage(image, 0, 0, worldWidth, worldHeight);
       } else {
-        const visible = ocean && oceanPolygons && right - left < worldWidth / 2
-          ? visibleOceanBoundaries(left - x, top, right - x, top + height() / factor)
+        const visible = detailedPolygons && right - left < worldWidth / 2
+          ? visibleDetailedBoundaries(left - x, top, right - x, top + height() / factor)
           : { path: boundaries, outlines };
         drawOverlays(overlay, factor, visible.path, ocean || !snapshot, solar, visible.outlines);
       }
@@ -1278,14 +1278,17 @@ if (typeof document !== "undefined") {
     return { x: mod(Math.round(x), worldWidth), y: gridRow(y) };
   }
 
-  function oceanLandAt({ x, y }) {
-    if (!isOcean()) return false;
-    if (!oceanPolygons) return atmosphereLandAt({ x, y });
+  function oceanLandAt(point) {
+    return isOcean() && landAt(point);
+  }
+
+  function landAt({ x, y }) {
+    if (!detailedPolygons) return fallbackLandAt({ x, y });
     const column = mod(x, worldWidth);
     landCtx.save();
     landCtx.resetTransform();
     let land = false;
-    for (const polygon of oceanPolygons) {
+    for (const polygon of detailedPolygons) {
       if (column >= polygon.left && column <= polygon.right && y >= polygon.top && y <= polygon.bottom &&
           landCtx.isPointInPath(polygon.path, column, y, 'evenodd')) land = !land;
     }
@@ -1293,11 +1296,11 @@ if (typeof document !== "undefined") {
     return land;
   }
 
-  function atmosphereLandAt({ x, y }) {
-    if (!atmosphereBoundaries) return false;
+  function fallbackLandAt({ x, y }) {
+    if (!fallbackBoundaries) return false;
     landCtx.save();
     landCtx.resetTransform();
-    const inside = landCtx.isPointInPath(atmosphereBoundaries, mod(x, worldWidth), y, 'evenodd');
+    const inside = landCtx.isPointInPath(fallbackBoundaries, mod(x, worldWidth), y, 'evenodd');
     landCtx.restore();
     return inside;
   }
@@ -1345,7 +1348,7 @@ if (typeof document !== "undefined") {
       isOcean() && temperatureText === '—' ? `${coord} · No SST data` :
       `${coord} · ${tempLabel} ${temperatureText} · Anomaly ${anomalyText}`;
 
-    const surfaceLand = isOcean() ? land : activeSurface(iceLayer) && atmosphereLandAt(location.world);
+    const surfaceLand = isOcean() ? land : activeSurface(iceLayer) && landAt(location.world);
     const sample = index;
     for (const s of surfaces) {
       if (s === normalLayer) continue;
@@ -1517,10 +1520,10 @@ if (typeof document !== "undefined") {
     }
   }
 
-  function visibleOceanBoundaries(left, top, right, bottom) {
+  function visibleDetailedBoundaries(left, top, right, bottom) {
     const path = new Path2D();
     const outlines = { inland: new Path2D(), coast: new Path2D() };
-    for (const polygon of oceanPolygons) {
+    for (const polygon of detailedPolygons) {
       if (polygon.right >= left && polygon.left <= right && polygon.bottom >= top && polygon.top <= bottom) {
         path.addPath(polygon.path);
         outlines.inland.addPath(polygon.outlines.inland);
@@ -1532,10 +1535,10 @@ if (typeof document !== "undefined") {
 
   let boundaryRetry;
   let boundaryFailures = 0;
-  async function loadOceanBoundaries() {
-    if (oceanBoundaries || loadingOceanBoundaries) return;
+  async function loadDetailedBoundaries() {
+    if (detailedBoundaries || loadingDetailedBoundaries) return;
     clearTimeout(boundaryRetry);
-    loadingOceanBoundaries = true;
+    loadingDetailedBoundaries = true;
     try {
       const polygons = await loadScriptValue('assets/ocean-world.js', 'budostackOceanWorld');
       if (!Array.isArray(polygons) || !polygons.length) throw Error('Empty boundaries');
@@ -1546,26 +1549,25 @@ if (typeof document !== "undefined") {
         combined.addPath(polygon.path);
         return polygon;
       });
-      oceanRings = polygons;
-      oceanBoundaries = combined;
-      oceanPolygons = indexed;
-      record(boundaryFailures ? 'Detailed ocean boundaries restored' : 'Ocean boundaries loaded');
+      detailedRings = polygons;
+      detailedBoundaries = combined;
+      detailedPolygons = indexed;
+      record(boundaryFailures ? 'Detailed boundaries restored' : 'Detailed boundaries loaded');
       boundaryFailures = 0;
-      if (isOcean()) {
-        updateInspection();
-        scheduleDraw();
-      }
+      atmosphereSea = undefined;
+      updateInspection();
+      scheduleDraw();
     } catch (error) {
       console.error(error);
     } finally {
-      if (!oceanBoundaries) {
-        record(atmosphereBoundaries ? 'Simplified ocean boundaries in use · retry scheduled' :
-          'Ocean boundaries unavailable · retry scheduled', atmosphereBoundaries ? 'WARN' : 'FAIL');
+      if (!detailedBoundaries) {
+        record(fallbackBoundaries ? 'Simplified boundaries in use · retry scheduled' :
+          'Detailed boundaries unavailable · retry scheduled', fallbackBoundaries ? 'WARN' : 'FAIL');
         boundaryRetry = setTimeout(() => {
-          if (isOcean()) loadOceanBoundaries();
+          loadDetailedBoundaries();
         }, Math.min(300000, 15000 * 2 ** boundaryFailures++));
       }
-      loadingOceanBoundaries = false;
+      loadingDetailedBoundaries = false;
     }
   }
 
@@ -1828,17 +1830,17 @@ if (typeof document !== "undefined") {
       });
       tooltip.hidden = true;
       showSnapshot();
-      if (ocean) loadOceanBoundaries();
       if (needsRefresh(mode)) refresh();
     };
   }
 
   updateSchedule();
   setInterval(updateSchedule, 10000);
-  atmosphereBoundaries = makeBoundaries(globalThis.budostackWorld);
-  record(atmosphereBoundaries ? 'World boundaries loaded' : 'World boundaries unavailable', atmosphereBoundaries ? 'OK' : 'FAIL');
+  fallbackBoundaries = makeBoundaries(globalThis.budostackWorld);
+  record(fallbackBoundaries ? 'World boundaries loaded' : 'World boundaries unavailable', fallbackBoundaries ? 'OK' : 'FAIL');
   scheduleDraw();
   refresh(modes.atmosphere, globalThis.budostackSnapshot);
+  loadDetailedBoundaries();
   delete globalThis.budostackWorld;
   delete globalThis.budostackSnapshot;
 
