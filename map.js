@@ -938,29 +938,34 @@ if (typeof document !== "undefined") {
   }
 
   let atmosphereSea;
-  function paintSurfaces(first, right, factor) {
+  function paintSurface(target, { image, edge }, factor, sea) {
+    if (sea) {
+      if (!atmosphereSea) {
+        atmosphereSea = new Path2D(sea);
+        atmosphereSea.rect(0, 0, worldWidth, worldHeight);
+      }
+      target.clip(atmosphereSea, 'evenodd');
+    }
+    target.drawImage(image, -0.5, 0, image.width, worldHeight);
+    if (edge) {
+      target.lineWidth = 2.8 / factor;
+      target.strokeStyle = '#143549';
+      target.stroke(edge);
+      target.lineWidth = 1.3 / factor;
+      target.strokeStyle = '#ffffff';
+      target.stroke(edge);
+    }
+  }
+
+  function paintSurfaces(first, right, factor, cachedIce) {
     for (const s of surfaces) {
       if (s === normalLayer || s === snowLayer || !activeSurface(s) || !s.grid) continue;
-      const { image, edge } = s.grid;
+      const sea = s === iceLayer && !isOcean() && (detailedBoundaries ?? fallbackBoundaries);
       for (let x = first; x < right; x += worldWidth) {
         ctx.save();
         ctx.translate(x, 0);
-        if (s === iceLayer && !isOcean() && (detailedBoundaries || fallbackBoundaries)) {
-          if (!atmosphereSea) {
-            atmosphereSea = new Path2D(detailedBoundaries ?? fallbackBoundaries);
-            atmosphereSea.rect(0, 0, worldWidth, worldHeight);
-          }
-          ctx.clip(atmosphereSea, 'evenodd');
-        }
-        ctx.drawImage(image, -0.5, 0, image.width, worldHeight);
-        if (edge) {
-          ctx.lineWidth = 2.8 / factor;
-          ctx.strokeStyle = '#143549';
-          ctx.stroke(edge);
-          ctx.lineWidth = 1.3 / factor;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke(edge);
-        }
+        if (sea && cachedIce) ctx.drawImage(cachedIce, 0, 0, worldWidth, worldHeight);
+        else paintSurface(ctx, s.grid, factor, sea);
         ctx.restore();
       }
     }
@@ -1056,6 +1061,19 @@ if (typeof document !== "undefined") {
   function buildPreview(entry) {
     if (entry !== preview || entry.levels.length || document.hidden) return;
     const { boundaries, outlines, fillLand, solar } = entry;
+    // Cache the clipped ice below wind trails, separately from the border overlay.
+    // Limit this world-view canvas to 12 MiB even on high-density screens.
+    if (entry.ice && boundaries) {
+      const ice = document.createElement('canvas');
+      ice.width = Math.min(2048, Math.ceil(worldWidth * entry.fit * entry.dpr));
+      ice.height = Math.round(ice.width * worldHeight / worldWidth);
+      const target = ice.getContext('2d');
+      if (target) {
+        target.scale(ice.width / worldWidth, ice.height / worldHeight);
+        paintSurface(target, entry.ice, entry.fit, boundaries);
+        entry.iceImage = ice;
+      }
+    }
     // Bound the pyramid to about 26 MiB for one mode, independent of DPR.
     for (const size of [3072, 1536, 768]) {
       const image = document.createElement('canvas');
@@ -1076,9 +1094,11 @@ if (typeof document !== "undefined") {
 
   function interactionLayer(boundaries, outlines, fillLand, solar, factor) {
     const snow = activeSurface(snowLayer) && snowLayer.grid;
-    if (!preview || preview.boundaries !== boundaries || preview.fillLand !== fillLand ||
+    const ice = !isOcean() && activeSurface(iceLayer) && iceLayer.grid;
+    if (!preview || preview.ice !== ice || preview.dpr !== pixelRatio ||
+        preview.boundaries !== boundaries || preview.fillLand !== fillLand ||
         preview.solar !== solar || preview.snow !== snow || preview.fit !== fitZoom()) {
-      preview = { boundaries, outlines, fillLand, solar, snow, fit: fitZoom(), levels: [] };
+      preview = { boundaries, outlines, fillLand, solar, snow, ice, dpr: pixelRatio, fit: fitZoom(), levels: [] };
       const entry = preview;
       if (window.requestIdleCallback) requestIdleCallback(() => buildPreview(entry));
       else setTimeout(() => buildPreview(entry), 150);
@@ -1111,12 +1131,12 @@ if (typeof document !== "undefined") {
       }
     }
 
-    paintSurfaces(first, right, factor);
-
     const overlay = foreground ? landCtx : ctx;
     const boundaries = detailedBoundaries ?? fallbackBoundaries;
     const outlines = boundaries && mapOutlines(boundaries);
     const image = interactionLayer(boundaries, outlines, ocean || !snapshot, solar, factor);
+    // Keep full-resolution strokes at high zoom and whenever the camera settles.
+    paintSurfaces(first, right, factor, image && factor <= preview.fit * 2 && preview.iceImage);
     if (foreground) prepareLayer(overlay, left, top, right, factor);
     for (let x = first; x < right; x += worldWidth) {
       overlay.save();
