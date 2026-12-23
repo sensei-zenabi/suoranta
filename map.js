@@ -615,7 +615,7 @@ if (typeof document !== "undefined") {
   const millerScale = worldWidth / (2 * Math.PI * 0.8);
   const pole = millerScale * Math.asinh(Math.tan(0.8 * Math.PI / 2));
   const worldHeight = 2 * pole;
-  const maxZoom = 16;
+  const baseMaxZoom = 16;
   const fallbackRings = globalThis.budostackWorld;
   let detailedRings;
   let fallbackBoundaries;
@@ -641,6 +641,8 @@ if (typeof document !== "undefined") {
   const width = () => canvas.width / pixelRatio;
   const height = () => canvas.height / pixelRatio;
   const fitZoom = () => Math.min(width() / worldWidth, height() / worldHeight);
+  // Give narrow screens comparable geographic detail at maximum zoom.
+  const maxZoom = () => clamp(baseMaxZoom / fitZoom(), baseMaxZoom, 64);
   const fillZoom = () => Math.max(width() / worldWidth, height() / worldHeight);
   const zoom = () => scale === undefined ? fillZoom() : scale * fitZoom();
 
@@ -757,6 +759,7 @@ if (typeof document !== "undefined") {
   };
 
   function constrain() {
+    if (scale !== undefined) scale = Math.min(scale, maxZoom());
     const halfHeight = Math.min(worldHeight / 2, height() / (2 * zoom()));
     center.y = clamp(center.y, halfHeight, worldHeight - halfHeight);
   }
@@ -1197,8 +1200,9 @@ if (typeof document !== "undefined") {
   // Keep only visible labels and a small margin of recently used sprites.
   const labelCache = new Map();
   const labelFont = '600 11px system-ui, sans-serif';
-  function placeLabel(place) {
-    let image = labelCache.get(place);
+  function placeLabel(place, flip) {
+    const key = flip ? place.name + ':left' : place.name + ':right';
+    let image = labelCache.get(key);
     if (image) return image;
     image = document.createElement('canvas');
     image.width = Math.ceil(place.width * pixelRatio);
@@ -1210,15 +1214,15 @@ if (typeof document !== "undefined") {
     pen.strokeStyle = '#09151ee6';
     pen.fillStyle = '#fff';
     pen.beginPath();
-    pen.arc(4, 10, 2, 0, Math.PI * 2);
+    pen.arc(flip ? place.width - 4 : 4, 10, 2, 0, Math.PI * 2);
     pen.lineWidth = 2;
     pen.stroke();
     pen.fill();
     pen.lineWidth = 3;
-    pen.strokeText(place.name, 10, 14);
-    pen.fillText(place.name, 10, 14);
+    pen.strokeText(place.name, flip ? 4 : 10, 14);
+    pen.fillText(place.name, flip ? 4 : 10, 14);
     if (labelCache.size >= 256) labelCache.delete(labelCache.keys().next().value);
-    labelCache.set(place, image);
+    labelCache.set(key, image);
     return image;
   }
 
@@ -1226,26 +1230,50 @@ if (typeof document !== "undefined") {
     const w = width(), h = height(), span = worldWidth * factor;
     const level = factor / fitZoom();
     const maxRank = level < 1.5 ? 1 : level < 3 ? 2 : level < 6 ? 4 : level < 10 ? 6 : 10;
-    const limit = Math.max(6, Math.floor(w * h / (level >= 6 ? 8000 : 13000)));
+    const close = level >= 10;
+    const limit = close ? Infinity : Math.max(6, Math.floor(w * h / (level >= 6 ? 8000 : 13000)));
     const creditLeft = matchMedia('(max-width: 360px)').matches;
     const boxes = [];
     target.save();
     target.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     target.font = labelFont;
-    // Candidates are sorted by cartographic importance, then population.
-    for (const place of places) {
+    // At close zoom, centering a crowded town should reveal its name.
+    // Keep the original importance order elsewhere and avoid sorting all places.
+    let focus;
+    if (close) {
+      let nearest = 32;
+      for (const place of places) {
+        const dy = (place.y - top) * factor - h / 2;
+        if (Math.abs(dy) >= nearest) continue;
+        const dx = mod((place.x - left) * factor - w / 2 + span / 2, span) - span / 2;
+        const distance = Math.hypot(dx, dy);
+        if (distance < nearest) {
+          nearest = distance;
+          focus = place;
+        }
+      }
+    }
+    for (let i = focus ? -1 : 0; i < places.length; i++) {
+      const place = i < 0 ? focus : places[i];
+      if (i >= 0 && place === focus) continue;
       if (place.rank > maxRank || boxes.length >= limit) break;
       const y = Math.round((place.y - top) * factor) - 10;
       if (y < 0 || y + 20 > h) continue;
       const start = mod((place.x - left) * factor, span);
-      for (let x = Math.round(start) - 4; x < w; x += span) {
-        if (x < 0) continue;
+      for (let dot = Math.round(start); dot < w; dot += span) {
         place.width ??= Math.ceil(target.measureText(place.name).width) + 14;
-        const end = x + place.width;
-        if (end > w || (end > w - 54 && y < 214) || (y > h - 50 && (creditLeft ? x < 105 : end > w - 105))) continue;
-        if (boxes.some(b => Math.abs(b.y - y) < 26 && x < b.end + 12 && end + 12 > b.x)) continue;
-        boxes.push({ x, end, y });
-        target.drawImage(placeLabel(place), x, y, place.width, 20);
+        for (const flip of close ? [false, true] : [false]) {
+          const x = flip ? dot + 4 - place.width : dot - 4;
+          const end = x + place.width;
+          if (x < 0 || end > w || (end > w - 54 && y < 214) ||
+              (y > h - 50 && (creditLeft ? x < 105 : end > w - 105))) continue;
+          const gap = close ? 3 : 12;
+          if (boxes.some(b => Math.abs(b.y - y) < (close ? 20 : 26) &&
+              x < b.end + gap && end + gap > b.x)) continue;
+          boxes.push({ x, end, y });
+          target.drawImage(placeLabel(place, flip), x, y, place.width, 20);
+          break;
+        }
       }
     }
     target.restore();
@@ -1287,7 +1315,7 @@ if (typeof document !== "undefined") {
       // A contrasting casing keeps the border readable over both ends of each palette.
       // Measure zoom relative to the whole globe fitting this viewport.
       // Keep phone outlines fine at 1x and grow continuously through 16x.
-      const level = clamp(Math.log2(factor / fitZoom()) / Math.log2(maxZoom), 0, 1);
+      const level = clamp(Math.log2(factor / fitZoom()) / Math.log2(baseMaxZoom), 0, 1);
       const base = clamp(worldWidth * fitZoom() / 2400, 0.26, 0.46);
       const borderScale = (base + (1.15 - base) * level) / factor;
       const temperature = !coast && !fillLand;
@@ -1418,7 +1446,7 @@ if (typeof document !== "undefined") {
   }
 
   function changeZoom(factor, point = { x: width() / 2, y: height() / 2 }, anchor = worldPoint(point)) {
-    scale = clamp((zoom() / fitZoom()) * factor, 1, maxZoom);
+    scale = clamp((zoom() / fitZoom()) * factor, 1, maxZoom());
     center.x = anchor.x - (point.x - width() / 2) / zoom();
     center.y = anchor.y - (point.y - height() / 2) / zoom();
     constrain();
