@@ -67,9 +67,14 @@ canvas.dragging { cursor: grabbing; }
 .scale { height: 9px; border-radius: 3px; background: var(--rule); }
 .ticks { margin-top: 5px; }
 .inspection { text-align: right; overflow-wrap: anywhere; }
-.inspection-readout { display: grid; margin-top: 5px; font: .75rem var(--mono); }
+.inspection-readout { display: grid; max-width: 56ch; margin-left: auto; margin-top: 5px; font: .75rem var(--mono); }
 .inspection-readout > * { grid-area: 1 / 1; }
 .inspection-size { visibility: hidden; }
+.snow-size, .solar-size { display: none; }
+#surface-controls:has(#ice-toggle[aria-pressed="true"]) ~ .map-footer .snow-size,
+.map-footer:has(#solar-key:not([hidden])) .solar-size { display: inline; }
+/* Only the hidden sample sizes the grid row as the pointer moves. */
+#inspection { contain: size; overflow: auto; }
 .map-note { margin: 10px 0 0; color: var(--muted); font-size: .78rem; }
 .methodology { display: grid; grid-template-columns: minmax(155px, 1fr) 3fr; gap: 25px; padding-block: 25px; margin-top: 28px; border-top: 1px solid var(--rule); }
 .methodology h2 { font-size: 1.25rem; margin: 0; letter-spacing: -.025em; }
@@ -111,6 +116,7 @@ canvas.dragging { cursor: grabbing; }
   .mode-selector button { flex: 1; }
   .map-footer { grid-template-columns: minmax(0, 1fr); }
   .inspection { text-align: left; }
+  .inspection-readout { margin-left: 0; }
   .viewport { height: auto; aspect-ratio: 1.36; }
   .methodology { grid-template-columns: 1fr; gap: 8px; }
   .shared-method { grid-column: 1; }

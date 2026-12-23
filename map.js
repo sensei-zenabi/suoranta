@@ -1341,7 +1341,7 @@ if (typeof document !== "undefined") {
     tipAnomaly.textContent = anomalyText;
     tipLocation.textContent = coord;
     const tempLabel = isOcean() ? 'SST' : 'Temp';
-    output.value = land ? `${coord} · ${modes.atmosphere.temperature} ${temperatureText} · Temperature anomaly ${anomalyText}` :
+    let reading = land ? `${coord} · ${modes.atmosphere.temperature} ${temperatureText} · Temperature anomaly ${anomalyText}` :
       isOcean() && temperatureText === '—' ? `${coord} · No SST data` :
       `${coord} · ${tempLabel} ${temperatureText} · Anomaly ${anomalyText}`;
 
@@ -1361,9 +1361,9 @@ if (typeof document !== "undefined") {
       if (snow) {
         const anomaly = maskReady ? snowDifference(n, normalLayer.grid?.values[sample]) : '—';
         normalLayer.tip.querySelector('dd').textContent = anomaly;
-        output.value += ' · Snow depth ' + value + ' · Snow anomaly ' + anomaly;
+        reading += ' · Snow depth ' + value + ' · Snow anomaly ' + anomaly;
       }
-      else output.value += (solar ? ' · Solar ' : ' · Ice ') + value;
+      else reading += (solar ? ' · Solar ' : ' · Ice ') + value;
     }
     const wind = !land ? windAt(x, projectLatitude(lat), {}, true) : undefined;
     tipWind.hidden = !wind;
@@ -1376,8 +1376,10 @@ if (typeof document !== "undefined") {
       const speed = `${wind.meanSpeed.toFixed(isOcean() ? 2 : 1)} m/s`;
       tipWindSpeed.textContent = speed;
       tipWindDirection.textContent = direction;
-      output.value += ` · ${mode.layer} ${speed} · ${direction}`;
+      reading += ` · ${mode.layer} ${speed} · ${direction}`;
     }
+    // Keep each measurement with its unit when the footer wraps.
+    output.value = reading.replace(/(\d) (?=°C|cm|W\/m²|m\/s)/g, '$1\u00a0');
     positionTooltip();
   }
 
