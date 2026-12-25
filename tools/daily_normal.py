@@ -39,5 +39,12 @@ def prepare(day):
 
 if __name__ == "__main__":
   today = datetime.now(UTC).date()
-  for offset in (-1, 0, 1):
-    prepare(today + timedelta(days=offset))
+  from backfill import calendar
+  ready = assets(TAG, True)
+  for index, day in enumerate(calendar(today)):
+    if filename(day) in ready:
+      continue
+    prepare(day)
+    # Complete urgent dates first, then at most one future date per job.
+    if index >= 2:
+      break

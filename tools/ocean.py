@@ -31,8 +31,8 @@ def values(variable):
     return np.ma.asarray(variable[:], dtype=np.float32).filled(np.nan).squeeze()
 
 
-def sst_grid(file, latitude, longitude):
-    field = values(file["sst"])
+def sst_grid(file, latitude, longitude, index=None):
+    field = values(file["sst"] if index is None else file["sst"][index])
     lat, lon = values(file[latitude]), values(file[longitude])
     target_lat = 89.875 - np.arange(ROWS) / 4
     target_lon = -179.875 + np.arange(WIDTH) / 4
@@ -63,10 +63,10 @@ def latest_sst(now):
     raise RuntimeError("No recent NOAA OISST analysis is available")
 
 
-def daily_normal(day):
+def erddap_normal(day):
     # PSL uses a 365-day climatology. Interpolate February 29 between its adjacent days.
     if (day.month, day.day) == (2, 29):
-        return (daily_normal(day - timedelta(days=1)) + daily_normal(day + timedelta(days=1))) / 2
+        return (erddap_normal(day - timedelta(days=1)) + erddap_normal(day + timedelta(days=1))) / 2
     index = day.replace(year=2001).timetuple().tm_yday - 1
     data = fetch(f"{NORMALS}?sst%5B{index}%5D%5B0:719%5D%5B0:1439%5D")
     with Dataset("normal.nc", memory=data) as file:
@@ -187,6 +187,55 @@ def main():
     print(f"Wrote {args.output} (SST {day}, surface currents {current_day} 00 UTC)")
 
 
+PSL_FILE = "Datasets/noaa.oisst.v2.highres/sst.day.mean.ltm.1991-2020.nc"
+
+
+def annual_normal(src, day):
+  axis = src["time"]
+  if (axis.climo_period != "1991/01/01 - 2020/12/31"
+      or axis.units.split(" 00:")[0] != "days since 1800-01-01"
+      or not np.array_equal(axis[:], np.arange(-657073, -656708))
+      or src["sst"].dimensions != ("time", "lat", "lon")):
+    raise ValueError("Unexpected PSL climatology axis")
+  if (day.month, day.day) == (2, 29):
+    return (annual_normal(src, day - timedelta(days=1))
+            + annual_normal(src, day + timedelta(days=1))) / 2
+  index = day.replace(year=2001).timetuple().tm_yday - 1
+  grid = sst_grid(src, "lat", "lon", index)
+  if (np.isfinite(grid).mean() < .5 or np.nanmin(grid) < -5 or np.nanmax(grid) > 45):
+    raise ValueError("Invalid PSL SST normal")
+  return grid
+
+
+def annual_file():
+  import subprocess
+  path = Path(".psl-sst.nc")
+  if path.exists():
+    return path
+  tmp = path.with_suffix(".part")
+  for host in ("https://downloads.psl.noaa.gov/", "https://psl.noaa.gov/thredds/fileServer/"):
+    try:
+      subprocess.run(["curl", "-fsSL", "--retry", "1", "--connect-timeout", "20",
+                      "--max-time", "480", "-o", str(tmp), host + PSL_FILE], check=True)
+      with Dataset(tmp) as src:
+        annual_normal(src, datetime(2001, 1, 1))
+      tmp.replace(path)
+      return path
+    except (subprocess.CalledProcessError, OSError, ValueError, AttributeError, KeyError, RuntimeError) as exc:
+      print("PSL download or validation failed", host, exc, flush=True)
+    finally:
+      tmp.unlink(missing_ok=True)
+  raise RuntimeError("Ocean historical baseline unavailable")
+
+
+def daily_normal(day):
+  try:
+    return erddap_normal(day)
+  except (OSError, ValueError, AttributeError, KeyError, RuntimeError) as exc:
+    print("ERDDAP unavailable, using NOAA PSL annual file", exc, flush=True)
+  with Dataset(annual_file()) as src:
+    return annual_normal(src, day)
+
+
 if __name__ == "__main__":
     main()
-

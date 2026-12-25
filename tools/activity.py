@@ -26,7 +26,11 @@ def classify(log):
   match = re.search(r"RuntimeError: Waiting for OISST for " + day + ", received " + day, log)
   if match:
     return f"Waiting for NOAA OISST {match[1]} UTC (latest received {match[2]})"
+  if "in daily_normal" in log and "HTTP Error 404" in log:
+    return "NOAA ocean baseline unavailable"
   for marker, reason in (
+      ("Ocean historical baseline unavailable", "NOAA ocean baseline unavailable"),
+      ("No map generated", "No new map generated · published maps retained"),
       ("No recent NOAA OISST", "NOAA sea temperature unavailable"),
       ("No matching RTOFS", "Missing ocean current fields"),
       ("No GFS fields", "Missing atmospheric fields"),
@@ -50,6 +54,7 @@ def merge(history, run, jobs):
   prefix = f"{run['id']}.{run['run_attempt']}."
   rows = {row[1]: row for row in history if not row[1].startswith(prefix)}
   stages = {"build": "Map validation and staging", "deploy": "Map publication",
+            "ocean": "Ocean baseline preparation",
             "check": "Live map freshness check", "generate": "Daily normals preparation",
             "generate (air)": "Atmosphere data preparation",
             "generate (sea)": "Ocean data preparation"}
@@ -72,6 +77,8 @@ def merge(history, run, jobs):
     status = "OK" if result == "success" else "STOP" if result == "cancelled" else "FAIL"
     if status == "FAIL":
       reason = "Time limit exceeded" if result == "timed_out" else failure_reason(job["id"])
+      if name == "target":
+        reason = "Eligibility check failed · " + reason
       message += " · " + reason
     elif status == "STOP":
       message += " · Cancelled"

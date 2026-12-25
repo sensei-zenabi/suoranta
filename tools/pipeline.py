@@ -41,7 +41,16 @@ def upload(tag, name, grid):
   path = CACHE / name
   np.savez_compressed(path, normal=grid.astype("<f4"))
   print(f"Uploading {name} ({path.stat().st_size} bytes)", flush=True)
-  gh("upload", tag, str(path))
+  try:
+    gh("upload", tag, str(path))
+  except subprocess.CalledProcessError:
+    # A parallel map job may have published this date first. Never overwrite.
+    assets.cache_clear()
+    if name not in assets(tag, True):
+      raise
+    stored = download(tag, name, tag == "oisst-v1")
+    if not np.allclose(stored, grid, atol=0.001, equal_nan=True):
+      raise ValueError(f"Conflicting release baseline {name}")
   assets(tag, True).add(name)
   path.unlink()
 

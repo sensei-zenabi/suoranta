@@ -51,7 +51,8 @@ def decision(workflow, now, layers=None):
   else:
     release = api("releases/tags/cfs-daily-v1")
     names = {asset["name"] for asset in release["assets"]}
-    if all(f"daily-{yesterday + timedelta(days=i):%m%d}.npz" in names for i in range(3)):
+    from backfill import calendar
+    if all(f"daily-{day:%m%d}.npz" in names for day in calendar(now.date())):
       return 'current'
   return 'retry' if cooling_down(workflow, now) else 'ready'
 
@@ -69,4 +70,3 @@ if __name__ == "__main__":
     print(f"reason={reason}", file=out)
     if reason == "ready":
       print(f"day={now.date() - timedelta(days=1)}", file=out)
-

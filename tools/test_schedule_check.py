@@ -32,7 +32,11 @@ class ScheduleTests(unittest.TestCase):
 
   @patch("schedule_check.api")
   def test_normals(self, api):
-    assets = [{"name": f"daily-{day}.npz"} for day in ("1230", "1231", "0101")]
+    from backfill import calendar
+    days = list(calendar(self.now.date()))
+    self.assertEqual(len(set(days)), 366)
+    self.assertEqual([d.strftime("%m%d") for d in days[:3]], ["1230", "1231", "0101"])
+    assets = [{"name": f"daily-{day:%m%d}.npz"} for day in days]
     api.return_value = {"assets": assets, "workflow_runs": []}
     self.assertFalse(check.needed("climatology.yml", self.now))
     assets.pop()
@@ -52,4 +56,3 @@ class ScheduleTests(unittest.TestCase):
 
 if __name__ == "__main__":
   unittest.main()
-
