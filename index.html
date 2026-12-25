@@ -13,7 +13,7 @@
   <script defer src="assets/glaciers.js"></script>
   <script defer src="flow.js"></script>
   <script defer src="assets/geodesic.js"></script>
-  <script defer src="map.js?v=labels3"></script>
+  <script defer src="map.js?v=diagnostics1"></script>
 </head>
 <body>
   <header class="masthead">
@@ -61,7 +61,7 @@
         <section id="activity" hidden aria-label="Update history">
           <div class="activity-head">
             <span id="activity-state" role="status">Loading history…</span>
-            <label>Show <select id="activity-filter"><option value="all">All events</option><option value="shared">Shared updates</option><option value="fail">Failures and stops</option><option value="local">This tab</option></select></label>
+            <label>Show <select id="activity-filter"><option value="all">All events</option><option value="shared">Shared updates</option><option value="fail">Failures, warnings and stops</option><option value="local">This tab</option></select></label>
           </div>
           <div id="activity-list" tabindex="0" role="region" aria-label="Most recent events first"></div>
           <p>UTC · Newest first · Up to 1,000 events. Shared updates appear after each workflow finishes and may be delayed. A schedule GitHub never starts leaves no entry. Tab events last until reload.</p>
@@ -201,4 +201,3 @@
   <footer class="shell site-footer"><strong>BUDOSTACK</strong><span>Independent analysis of NOAA data</span></footer>
 </body>
 </html>
-

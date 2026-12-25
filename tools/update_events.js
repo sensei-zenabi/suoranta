@@ -23,8 +23,13 @@ async function publish(folder, both = false) {
   });
   if (!both) return publishNasa(folder, day);
   const results = await Promise.allSettled([publishNasa(folder, day), publishQuakes(folder, day)]);
-  for (const result of results) {
-    if (result.status === 'rejected') console.error('::warning::' + result.reason.message);
+  for (const [index, result] of results.entries()) {
+    if (result.status === 'rejected') {
+      const error = result.reason;
+      const reason = /^HTTP [45][0-9]{2}$/.test(error?.message) ? error.message :
+        error?.name === 'TimeoutError' ? 'Timeout' : error?.name === 'TypeError' ? 'Network error' : 'Invalid response';
+      console.error('::warning::Event failure ' + (index ? 'USGS' : 'NASA EONET') + ' ' + day + ' ' + reason);
+    }
   }
   if (results.every(r => r.status === 'rejected')) throw Error('Both event sources failed');
 }

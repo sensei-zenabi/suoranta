@@ -43,7 +43,7 @@ class Baselines(unittest.TestCase):
 
   def test_log(self):
     self.assertEqual(activity.classify("in daily_normal HTTP Error 404"),
-                     "NOAA ocean baseline unavailable")
+                     "NOAA ocean baseline · HTTP 404 · File not found")
 
 
 if __name__ == "__main__":

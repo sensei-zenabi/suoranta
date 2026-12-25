@@ -1,7 +1,7 @@
 name: Record map activity
 on:
   workflow_run:
-    workflows: [Publish synchronized daily maps, Prepare daily normals, Check live map freshness]
+    workflows: [Publish synchronized daily maps, Prepare daily normals, Check live map freshness, Daily solar and ice overlays, Refresh natural events]
     types: [completed]
     branches: [main]
 permissions:
@@ -43,3 +43,4 @@ jobs:
             sleep "$wait"
           done
           exit 1
+

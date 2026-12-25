@@ -507,10 +507,20 @@ if (typeof document !== "undefined") {
   let lastShared;
   const utc = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ');
 
+  function failureDetail(error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'Request timed out';
+    if (error instanceof SyntaxError) return 'Invalid JSON';
+    if (error instanceof TypeError) return 'Network or decoding error';
+    if (/^HTTP [45][0-9]{2}$/.test(error?.message)) return error.message;
+    const known = ['Invalid snapshot header', 'Invalid daily data', 'Invalid snapshot data file',
+      'Older cached map', 'Daily map still propagating', 'Invalid publication date', 'Invalid history format'];
+    return known.includes(error?.message) ? error.message : 'Unexpected response or display error';
+  }
+
   function renderActivity() {
     if (activity.hidden) return;
     const visible = events.filter(([, id, status]) => {
-      if (filter.value === 'fail') return status === 'FAIL' || status === 'STOP';
+      if (filter.value === 'fail') return status === 'FAIL' || status === 'STOP' || status === 'WARN';
       if (filter.value === 'all') return true;
       return id.startsWith('tab') === (filter.value === 'local');
     });
@@ -528,6 +538,15 @@ if (typeof document !== "undefined") {
       row.children[2].textContent = status;
       row.children[2].className = status;
       row.children[3].textContent = message;
+      const job = /^(\d+)\.\d+\.(\d+)$/.exec(id);
+      if (job && ['FAIL', 'STOP', 'WARN'].includes(status)) {
+        const link = document.createElement('a');
+        link.href = 'https://github.com/sensei-zenabi/suoranta/actions/runs/' + job[1] + '/job/' + job[2];
+        link.textContent = 'Job ' + job[2];
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        row.children[3].append(' · ', link);
+      }
       fragment.append(row);
     }
     if (!visible.length) fragment.append(Object.assign(document.createElement('p'), { textContent: 'No matching events.' }));
@@ -545,23 +564,25 @@ if (typeof document !== "undefined") {
   async function loadActivity() {
     if (loading || activity.hidden || document.hidden) return;
     loading = true;
+    let detail;
     try {
       const response = await fetch('https://raw.githubusercontent.com/sensei-zenabi/suoranta/map-logs/events.json',
         { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw Error();
+      if (!response.ok) throw Error('HTTP ' + response.status);
       const rows = await response.json();
       if (!Array.isArray(rows) || !rows.every(row => Array.isArray(row) && row.length === 4 &&
-          row.every(v => typeof v === 'string') && Number.isFinite(Date.parse(row[0])))) throw Error();
+          row.every(v => typeof v === 'string') && Number.isFinite(Date.parse(row[0])))) throw Error('Invalid history format');
       const merged = new Map(events.map(row => [row[1], row]));
       for (const row of rows) merged.set(row[1], row);
       events = Array.from(merged.values()).sort((a, b) => Date.parse(a[0]) - Date.parse(b[0])).slice(-1000);
       lastShared = rows.at(-1)?.[0];
       unavailable = false;
-    } catch {
+    } catch (error) {
+      detail = failureDetail(error);
       unavailable = true;
     } finally {
       loading = false;
-      record(unavailable ? 'Shared history check failed' : 'Shared history checked', unavailable ? 'FAIL' : 'OK');
+      record(unavailable ? 'Shared history check failed · ' + detail : 'Shared history checked', unavailable ? 'FAIL' : 'OK');
     }
   }
   filter.onchange = () => { list.scrollTop = 0; renderActivity(); };
@@ -1937,7 +1958,7 @@ if (typeof document !== "undefined") {
     }
     const url = retry ? `data/${layerMode.file}.js?retry=${Date.now()}` : path;
     const response = await fetch(url, { cache: retry ? 'no-store' : 'no-cache', signal: AbortSignal.timeout(45000) });
-    if (!response.ok) throw new Error('Snapshot unavailable');
+    if (!response.ok) throw new Error('HTTP ' + response.status);
     const script = await response.text();
     const match = /^globalThis\.([A-Za-z]+) = '([A-Za-z0-9+/=]+)';\s*$/.exec(script);
     if (match?.[1] !== layerMode.global) throw new Error('Invalid snapshot data file');
@@ -2011,7 +2032,7 @@ if (typeof document !== "undefined") {
         }
       } catch (error) {
         if (window.location.protocol === 'file:') throw error;
-        record(label + ' initial load failed, retrying', 'FAIL');
+        record(label + ' initial load failed · ' + failureDetail(error) + ' · Retrying', 'FAIL');
         data = await readSnapshot(await fetchSnapshot(layerMode, true), layerMode);
       }
       const { header, grid, count } = data;
@@ -2039,7 +2060,8 @@ if (typeof document !== "undefined") {
       layerMode.failed = false;
     } catch (error) {
       console.error(error);
-      record(label + ' map load or validation failed', 'FAIL');
+      record(label + ' map load or validation failed · ' + failureDetail(error) +
+          (layerMode.snapshot ? ' · Retained ' + layerMode.snapshot.valid.slice(0, 10) : ' · No saved map'), 'FAIL');
       layerMode.failed = true;
     } finally {
       layerMode.refreshing = false;
@@ -2111,7 +2133,7 @@ if (typeof document !== "undefined") {
         const response = await fetch('data/day.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error('Publication check failed');
         const latest = await response.json();
-        if (!Number.isFinite(Date.parse(latest.updatedAt))) throw Error();
+        if (!Number.isFinite(Date.parse(latest.updatedAt))) throw Error('Invalid publication date');
         record(Date.parse(latest.updatedAt) > Date.parse(generation) ? 'New publication detected' : 'Publication checked · no newer maps');
         checkFailed = false;
         if (latest.quality && latest.updatedAt !== reportedQuality && latest.updatedAt === generation) {
@@ -2125,8 +2147,8 @@ if (typeof document !== "undefined") {
           }
         }
         if (Date.parse(latest.updatedAt) > Date.parse(generation)) generation = latest.updatedAt;
-      } catch {
-        record('Publication check failed', 'FAIL');
+      } catch (error) {
+        record('Publication check failed · day.json · ' + failureDetail(error), 'FAIL');
         checkFailed = true;
       }
       if (needsRefresh(mode)) refresh();
@@ -2140,4 +2162,3 @@ if (typeof document !== "undefined") {
     });
   }
 }
-
