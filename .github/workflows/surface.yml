@@ -2,7 +2,7 @@ name: Daily solar and ice overlays
 on:
   push:
     branches: [main]
-    paths: [tools/surface.py, tools/snow_normal.py, tools/test_surface.js, .github/workflows/surface.yml]
+    paths: [tools/surface.py, tools/snow_normal.py, tools/test_surface.js, tools/test_surface_dates.py, .github/workflows/surface.yml]
   schedule:
     - cron: '18,48 * * * *'
   workflow_dispatch:
@@ -15,7 +15,7 @@ jobs:
   surface:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -26,6 +26,7 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt
+      - run: python tools/test_surface_dates.py
       - name: Validate and publish each complete raster independently
         run: |
           set -eu
@@ -38,7 +39,7 @@ jobs:
             git -C cache switch --orphan surface-data
           fi
           status=0
-          python -u tools/surface.py cache || status=$?
+          python -u tools/surface.py cache "$RUNNER_TEMP/surface-days" || status=$?
           cd cache
           git add -u
           for file in solar-*.bin ice-*.bin snow-*.bin; do
@@ -51,19 +52,27 @@ jobs:
           exit "$status"
       - name: Publish ERA5 snow baseline after the GFS grids
         if: always() && !cancelled()
-        timeout-minutes: 15
+        timeout-minutes: 32
         run: |
           set -eu
-          day=$(curl -fsSL --retry 2 https://www.budostack.com/data/day.json | jq -er .layers.ocean)
-          [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
-          test -f "cache/snow-$day.bin" || exit 0
-          test ! -f "cache/snow-normal-$day.bin" || exit 0
-          python -m pip install xarray gcsfs 'zarr>=3.1,<4'
-          python tools/snow_normal.py cache "$day"
-          cd cache
-          for file in snow-normal-*.bin; do
-            if [[ "$file" < "snow-normal-$(date -u -d "$day -3 days" +%F).bin" ]]; then git rm -- "$file"; fi
+          test -f "$RUNNER_TEMP/surface-days" || exit 0
+          status=0
+          installed=false
+          mapfile -t days < "$RUNNER_TEMP/surface-days"
+          for day in "${days[@]}"; do
+            test -f "cache/snow-$day.bin" || continue
+            test ! -f "cache/snow-normal-$day.bin" || continue
+            if ! $installed; then
+              python -m pip install xarray gcsfs 'zarr>=3.1,<4'
+              installed=true
+            fi
+            if ! timeout 14m python tools/snow_normal.py cache "$day"; then
+              echo "::warning::Snow baseline unavailable for $day"
+              status=1
+              continue
+            fi
+            git -C cache add "snow-normal-$day.bin"
+            git -C cache -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish ERA5 snow depth normal for $day"
+            git -C cache push origin HEAD:refs/heads/surface-data
           done
-          git add "snow-normal-$day.bin"
-          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish ERA5 snow depth normal for $day"
-          git push origin HEAD:refs/heads/surface-data
+          exit "$status"

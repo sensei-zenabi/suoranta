@@ -99,10 +99,13 @@ def daily(layer, day):
   return np.where(np.isfinite(mean), np.floor(mean.clip(0, 1) * 100 + 1e-6), 255).astype('u1')
 
 
-def main(folder):
+def main(folder, dates_file=None):
   meta = json.loads(w.fetch('https://www.budostack.com/data/day.json?t=' + str(time.time_ns())))
   air, sea = [date.fromisoformat(meta['layers'][key]) for key in ('latest', 'ocean')]
-  wanted = {('solar', air), ('solar', sea), ('ice', sea), ('snow', sea)}
+  days = sorted({air, sea})
+  if dates_file is not None:
+    dates_file.write_text(''.join(f'{day}\n' for day in days))
+  wanted = {(layer, day) for day in days for layer in ('solar', 'ice', 'snow')}
   failed = False
   for layer, day in sorted(wanted, key=lambda pair: (pair[0] == 'snow', pair)):
     suffix = '.v2.bin' if layer == 'solar' else '.bin'
@@ -128,10 +131,11 @@ def main(folder):
       failed = True
   if failed:
     sys.exit(1)
+  cutoff = str(days[0] - timedelta(days=3))
   for path in folder.glob('*.bin'):
-    if path.name.startswith(('solar-', 'ice-', 'snow-')) and path.stem.split('-', 1)[1] < str(min(air, sea) - timedelta(days=3)):
+    if path.name.startswith(('solar-', 'ice-', 'snow-')) and path.stem.removesuffix('.v2')[-10:] < cutoff:
       path.unlink()
 
 
 if __name__ == '__main__':
-  main(Path(sys.argv[1]))
+  main(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None)
